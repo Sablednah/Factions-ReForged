@@ -7,7 +7,6 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.sablednah.factions.Factions;
 
 import net.minecraft.client.renderer.RenderPipelines;
-import net.neoforged.fml.ModList;
 
 /**
  * Makes the border's tinted ground and wall panels survive a shader pack.
@@ -39,7 +38,7 @@ final class ShaderPackCompat {
 
     /** Call once, after the client config has loaded. */
     static void install() {
-        if (!ModList.get().isLoaded("iris")) {
+        if (!com.sablednah.standards.platform.Platform.isModLoaded("iris")) {
             return;
         }
         String wanted = FactionsClientConfig.SHADER_FILL_PROGRAM.get().trim();
