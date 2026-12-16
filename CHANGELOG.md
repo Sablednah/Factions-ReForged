@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.13.2 — unreleased
+
+Requires SableCraft Standards 1.13.4.
+
+### Added
+
+- **Fabric, on every version.** The same mod, from the same code: every command, rule, border and
+  map layer. Fabric also needs Fabric API and Forge Config API Port.
+- **Minecraft 1.21.1 and 1.20.1** (NeoForge and Forge), so the mod now covers six Minecraft versions
+  on two loaders each. On 1.20.1 the territory layer needs JourneyMap 6; with JourneyMap 5 the rest
+  of the mod works and there is no layer.
+
+### Fixed
+
+- **A stranger could empty a bucket into your claim**, lava included, or scoop your water out of it.
+  Buckets never reach the block-placing check every other item goes through. They now ask the same
+  question a placed block does.
+- **A standard broken in creative mode could rename a later banner.** Nothing drops in creative, so
+  the note saying "a standard just fell here" was left waiting for the next banner broken there.
+- The mods list showed "â€”" where the description has a dash.
+
 ## 1.13.1 — 2026-11-03
 
 Requires SableCraft Standards 1.13.1.
