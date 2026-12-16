@@ -51,7 +51,25 @@ final class FactionHarvest {
     static final TagKey<Block> HARVESTABLE = TagKey.create(Registries.BLOCK,
             Identifier.fromNamespaceAndPath("factions", "harvestable"));
 
-    private static final String GAME_MODE = "net.minecraft.server.level.ServerPlayerGameMode";
+    /**
+     * {@code useItemOn}, by the name it has at run time.
+     *
+     * <p>⚠ Found by its signature and never written as a string. A shipped Fabric jar (and a Forge
+     * 1.20.1 one) runs on renamed Minecraft, where {@code "useItemOn"} matches nothing: every
+     * harvest would be refused in a real pack while the dev server agreed it worked.</p>
+     */
+    static final java.util.Set<String> USE_ITEM_ON = java.util.Arrays
+            .stream(net.minecraft.server.level.ServerPlayerGameMode.class.getDeclaredMethods())
+            .filter(m -> m.getReturnType() == net.minecraft.world.InteractionResult.class
+                    && java.util.Arrays.asList(m.getParameterTypes()).equals(java.util.List.of(
+                            ServerPlayer.class, Level.class, net.minecraft.world.item.ItemStack.class,
+                            net.minecraft.world.InteractionHand.class,
+                            net.minecraft.world.phys.BlockHitResult.class)))
+            .map(java.lang.reflect.Method::getName)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+
+    private static final String GAME_MODE =
+            net.minecraft.server.level.ServerPlayerGameMode.class.getName();
 
     /** The last harvest break we let through, per player, so its replant can follow it. */
     private record Allowed(ResourceKey<Level> dimension, BlockPos pos, int tick) {}
@@ -88,7 +106,7 @@ final class FactionHarvest {
     /** Is a right-click on a block being handled further up this thread? */
     static boolean insideRightClick() {
         return StackWalker.getInstance().walk(frames -> frames.anyMatch(f ->
-                f.getMethodName().equals("useItemOn") && f.getClassName().equals(GAME_MODE)));
+                f.getClassName().equals(GAME_MODE) && USE_ITEM_ON.contains(f.getMethodName())));
     }
 
     static void forget(UUID player) {
