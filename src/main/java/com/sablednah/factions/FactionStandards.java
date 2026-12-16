@@ -439,7 +439,7 @@ public final class FactionStandards {
         }
         net.minecraft.world.item.component.CustomData data =
                 stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-        if (data == null || !data.contains(MARKER)) {
+        if (data == null || !data.copyTag().contains(MARKER)) {
             return Optional.empty();
         }
         return data.copyTag().getString(MARKER);
@@ -618,11 +618,20 @@ public final class FactionStandards {
     }
 
     /**
-     * End of the tick: whatever a broken standard was going to drop, it has dropped.
+     * The one item that fell from a standard, caught as it enters the world.
      *
-     * <p>A flag broken in creative drops nothing, and its entry would otherwise wait there to name
-     * the next banner broken in the same place.</p>
+     * @return true if this item fell from a standard
      */
+    public static boolean nameDrop(net.minecraft.world.entity.item.ItemEntity item) {
+        // Nearly always empty, and this is asked of every item that enters the world.
+        if (JUST_TAKEN.isEmpty()
+                || !(item.getItem().getItem() instanceof net.minecraft.world.item.BannerItem)) {
+            return false;
+        }
+        return renameDrops(item.blockPosition(), java.util.List.of(item));
+    }
+
+    /** End of the tick: whatever a broken standard was going to drop, it has dropped. */
     static void dropsSettled() {
         JUST_TAKEN.clear();
     }
