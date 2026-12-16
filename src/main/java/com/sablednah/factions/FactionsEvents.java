@@ -159,6 +159,22 @@ public final class FactionsEvents {
                 event.getHitVec() != null ? event.getHitVec().getLocation() : null);
     }
 
+    /** A bucket, which no block event covers. See {@link FactionProtection#bucketTrespass}. */
+    @SubscribeEvent
+    static void onRightClickItem(net.minecraftforge.event.entity.player.PlayerInteractEvent
+            .RightClickItem event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        net.minecraft.core.BlockPos pos =
+                FactionProtection.bucketTrespass(player, level, event.getItemStack());
+        if (pos != null) {
+            event.setCanceled(true);
+            refuse(player, level, pos);
+        }
+    }
+
     /**
      * Item frames, armour stands, and the paintings somebody always takes.
      *

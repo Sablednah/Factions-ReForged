@@ -174,5 +174,41 @@ public final class FactionProtection {
                 && store.relation(id, owner.get()) == FactionStore.Relation.ALLY;
     }
 
+    /**
+     * Where a bucket in this hand would pour, or would scoop from, if that is land this player may
+     * not change. Null when there is nothing to refuse.
+     *
+     * <p>⚠ <b>A bucket never places through a block click.</b> Refusing the click on the block does
+     * not stop it: the client follows with "use the item in my hand", and the bucket then looks
+     * along the player's nose for itself. No loader has a placement event for it either, so until
+     * 1.13.2 anybody could empty lava into anybody's claim. Found by the self-test's fake player,
+     * and the aim below is the bucket's own, not a guess at it.</p>
+     */
+    public static BlockPos bucketTrespass(ServerPlayer player, ServerLevel level,
+            net.minecraft.world.item.ItemStack held) {
+        if (!(held.getItem() instanceof net.minecraft.world.item.BucketItem)) {
+            return null;
+        }
+        boolean empty = held.is(net.minecraft.world.item.Items.BUCKET);
+        net.minecraft.world.phys.Vec3 eye = player.getEyePosition();
+        net.minecraft.world.phys.BlockHitResult hit = level.clip(
+                new net.minecraft.world.level.ClipContext(eye,
+                        eye.add(player.getViewVector(1.0F).scale(5.0D)),
+                        net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                        empty ? net.minecraft.world.level.ClipContext.Fluid.SOURCE_ONLY
+                                : net.minecraft.world.level.ClipContext.Fluid.NONE,
+                        player));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            return null;
+        }
+        // Filling takes the block looked at; emptying goes in front of it, or into it when it can
+        // be waterlogged.
+        BlockPos target = empty || level.getBlockState(hit.getBlockPos()).getBlock()
+                instanceof net.minecraft.world.level.block.LiquidBlockContainer
+                ? hit.getBlockPos() : hit.getBlockPos().relative(hit.getDirection());
+        return com.sablednah.standards.api.groups.Claims.mayModify(player, level, target)
+                ? null : target;
+    }
+
     private FactionProtection() {}
 }
