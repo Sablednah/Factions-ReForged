@@ -393,6 +393,16 @@ cd ../SableCraft-Standards
 ./gradlew runServer          # loads both mods
 ```
 
+Twelve lines, one branch each, named as in Standards: `main` (1.21.11), `mc26.1`, `mc26.2`,
+`mc26.3`, `mc1.21.1` and `mc1.20.1` for NeoForge (Forge on 1.20.1), and `<branch>-fabric` for Fabric
+(`mc1.21.11-fabric` beside `main`). Both repos must be on the same one. With Standards checked out as
+a worktree at `SableCraft-Standards-worktrees/<branch>`, it uses
+`Factions-ReForged-worktrees/<branch>`.
+
+The rules, commands and drawing are the same code on all twelve. On Fabric, `platform/` and `mixin/`
+stand in for the NeoForge events Fabric API does not have; `PlaceGuard` there is the place event
+rebuilt, and it is what keeps strangers from building in a claim.
+
 ## Where to look next
 
 - [`CHANGELOG.md`](CHANGELOG.md) — what is in this release, and what is knowingly missing from it.
