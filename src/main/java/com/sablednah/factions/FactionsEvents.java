@@ -6,61 +6,127 @@ import com.sablednah.standards.api.groups.Claims;
 import com.sablednah.standards.neoforge.Feedback;
 import com.sablednah.standards.neoforge.Lang;
 
+import com.sablednah.factions.platform.FabricHooks;
+import com.sablednah.factions.platform.PlaceGuard;
+
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.ChunkPos;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /** Where Factions attaches to the game. */
 public final class FactionsEvents {
 
-    @SubscribeEvent
-    static void onRegisterCommands(RegisterCommandsEvent event) {
-        // /f is the one people type; /factions is the one they can find.
-        event.getDispatcher().register(FactionCommands.build("f"));
-        event.getDispatcher().register(FactionCommands.build("factions"));
+    /**
+     * FABRIC LINE: for a callback that must run after Standards' own.
+     *
+     * <p>On NeoForge our listeners register after Standards' because we depend on it. Fabric runs
+     * entrypoints in mod order, which puts ours first, so on the events where the order matters it
+     * is said out loud.</p>
+     */
+    static final ResourceLocation AFTER_STANDARDS =
+            ResourceLocation.fromNamespaceAndPath(Factions.MODID, "after_standards");
+
+    /**
+     * FABRIC LINE: what {@code NeoForge.EVENT_BUS.register(FactionsEvents.class)} does with the
+     * {@code @SubscribeEvent} methods, written out. Each handler keeps its NeoForge name so the
+     * two lines can be read side by side. Where Fabric API has no event the slot is filled by a
+     * mixin, through {@link FabricHooks} or {@link PlaceGuard}.
+     */
+    static void register() {
+        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> {
+            // /f is the one people type; /factions is the one they can find.
+            dispatcher.register(FactionCommands.build("f"));
+            dispatcher.register(FactionCommands.build("factions"));
+        });
+
+        ServerLifecycleEvents.SERVER_STARTED.addPhaseOrdering(Event.DEFAULT_PHASE, AFTER_STANDARDS);
+        ServerLifecycleEvents.SERVER_STARTED.register(AFTER_STANDARDS,
+                FactionsEvents::onServerStarted);
+        ServerLifecycleEvents.SERVER_STOPPING.register(FactionsEvents::onServerStopping);
+        ServerLifecycleEvents.SERVER_STOPPING.register(FactionsEvents::onRaidsStopping);
+        ServerTickEvents.END_SERVER_TICK.register(FactionsEvents::onTick);
+        ServerPlayerEvents.LEAVE.register(FactionsEvents::onLogout);
+
+        PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) ->
+                onBreak(level, player, pos, state));
+        PlaceGuard.rule = new PlaceGuard.Rule() {
+            @Override
+            public boolean refuse(ServerPlayer player, ServerLevel level,
+                    net.minecraft.core.BlockPos pos,
+                    net.minecraft.world.level.block.state.BlockState placing) {
+                return refusePlace(player, level, pos, placing);
+            }
+
+            @Override
+            public void placed(ServerPlayer player, ServerLevel level,
+                    net.minecraft.core.BlockPos pos) {
+                // Planting a captured flag in your own land IS flying it. Requiring a command as
+                // well produced exactly the confusion it deserved: a player planted a trophy,
+                // nothing happened, and there was no message to say why. The act is the declaration.
+                FactionStandards.onPlaced(level, pos, player);
+            }
+        };
+        UseBlockCallback.EVENT.register((player, level, hand, hit) ->
+                onRightClickBlock(player, level, hit));
+        net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register(
+                // 1.21.1: an item use answers with the stack as well as the result.
+                (player, level, hand) -> new net.minecraft.world.InteractionResultHolder<>(
+                        onUseItem(player, level, hand), player.getItemInHand(hand)));
+        // One callback for both of NeoForge's entity-interact events: Fabric fires it for each.
+        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+                guardEntity(player, level, entity));
+        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+                onAttackEntity(player, entity));
+        FabricHooks.explosion = (level, explosion, blocks) ->
+                onExplosion(level, (net.minecraft.world.level.Explosion) explosion, blocks);
+
+        ServerLivingEntityEvents.AFTER_DEATH.register(FactionsEvents::onPlayerDeath);
+        FabricHooks.experience = FactionsEvents::onExperienceDrop;
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> onItemJoin(entity));
     }
 
-    @SubscribeEvent
-    static void onServerStarted(ServerStartedEvent event) {
-        FactionBridge.install(event.getServer());
+    static void onServerStarted(MinecraftServer server) {
+        FactionBridge.install(server);
         FactionChat.install();
     }
 
-    @SubscribeEvent
-    static void onServerStopping(ServerStoppingEvent event) {
+    static void onServerStopping(MinecraftServer server) {
         FactionBridge.uninstall();
         // Statics outlive the server. In singleplayer the next world opens in the same game.
-        FactionStandards.unmarkAll(event.getServer());
+        FactionStandards.unmarkAll(server);
     }
 
-    @SubscribeEvent
-    static void onTick(ServerTickEvent.Post event) {
+    static void onTick(MinecraftServer server) {
         FactionStandards.dropsSettled();
-        FactionBorders.tick(event.getServer());
-        FactionAutoClaim.tick(event.getServer());
-        FactionPowerEvents.tick(event.getServer());
+        FactionBorders.tick(server);
+        FactionAutoClaim.tick(server);
+        FactionPowerEvents.tick(server);
     }
 
-    @SubscribeEvent
-    static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        FactionBorders.forget(event.getEntity().getUUID());
-        FactionAutoClaim.forget(event.getEntity().getUUID());
-        FactionChat.forget(event.getEntity().getUUID());
-        FactionPowerEvents.forget(event.getEntity().getUUID());
-        FactionHarvest.forget(event.getEntity().getUUID());
-        if (event.getEntity() instanceof ServerPlayer player) {
-            FactionStandards.unmark(player.level().getServer(), player);
-        }
+    static void onLogout(ServerPlayer player) {
+        FactionBorders.forget(player.getUUID());
+        FactionAutoClaim.forget(player.getUUID());
+        FactionChat.forget(player.getUUID());
+        FactionPowerEvents.forget(player.getUUID());
+        FactionHarvest.forget(player.getUUID());
+        FactionStandards.unmark(player.level().getServer(), player);
         // The one piece of state here that is MEANT to be lost. See FactionBypass: coming back
         // with the protection off, having forgotten, is the whole thing it exists to prevent.
-        FactionBypass.forget(event.getEntity().getUUID());
+        FactionBypass.forget(player.getUUID());
     }
 
     /**
@@ -70,8 +136,7 @@ public final class FactionsEvents {
      * people who are present, and one that outlived a server bounce could expire while nobody was
      * online to defend it — a defeat nobody was there for.</p>
      */
-    @SubscribeEvent
-    static void onRaidsStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+    static void onRaidsStopping(MinecraftServer server) {
         FactionRaidEvents.forgetAll();
     }
 
@@ -84,51 +149,41 @@ public final class FactionsEvents {
      * same path ZombieMod and CityWorld will use — so if the seam is wrong, it is wrong for us
      * first and we find out immediately rather than when somebody else reports it.</p>
      */
-    @SubscribeEvent
-    static void onBreak(BlockEvent.BreakEvent event) {
-        if (!(event.getPlayer() instanceof ServerPlayer player)) {
-            return;
-        }
-        if (!(event.getLevel() instanceof ServerLevel level)) {
-            return;
+    static boolean onBreak(net.minecraft.world.level.Level world,
+            net.minecraft.world.entity.player.Player who, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState state) {
+        if (!(who instanceof ServerPlayer player) || !(world instanceof ServerLevel level)) {
+            return true;
         }
         // Before the permission check, because taking a standard is allowed precisely where
         // breaking things is not, and the bookkeeping has to happen while the block still exists.
-        if (FactionStandards.onBroken(level, event.getPos(), player)) {
-            return;
+        if (FactionStandards.onBroken(level, pos, player)) {
+            return true;
         }
-        if (Claims.mayModify(player, level, event.getPos())) {
-            return;
+        if (Claims.mayModify(player, level, pos)) {
+            return true;
         }
         // An ally picking a ripe crop with a right-click: interaction, not building.
-        if (FactionHarvest.mayBreak(player, level, event.getPos(), event.getState())) {
-            return;
+        if (FactionHarvest.mayBreak(player, level, pos, state)) {
+            return true;
         }
-        event.setCanceled(true);
-        refuse(player, level, event.getPos());
+        refuse(player, level, pos);
+        return false;
     }
 
-    @SubscribeEvent
-    static void onPlace(BlockEvent.EntityPlaceEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) {
-            return;
+    /** The asking half of NeoForge's place event. See {@link PlaceGuard}. */
+    static boolean refusePlace(ServerPlayer player, ServerLevel level,
+            net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState placing) {
+        if (Claims.mayModify(player, level, pos)) {
+            return false;
         }
-        if (!(event.getLevel() instanceof ServerLevel level)) {
-            return;
+        // ...and the replant that follows a harvest.
+        if (FactionHarvest.mayReplant(player, level, pos, placing)) {
+            return false;
         }
-        if (Claims.mayModify(player, level, event.getPos())) {
-            // Planting a captured flag in your own land IS flying it. Requiring a command as well
-            // produced exactly the confusion it deserved: a player planted a trophy, nothing
-            // happened, and there was no message to say why. The act is the declaration.
-            FactionStandards.onPlaced(level, event.getPos(), player);
-            return;
-        }
-        // ...and the replant that follows it.
-        if (FactionHarvest.mayReplant(player, level, event.getPos(), event.getPlacedBlock())) {
-            return;
-        }
-        event.setCanceled(true);
-        refuse(player, level, event.getPos());
+        refuse(player, level, pos);
+        return true;
     }
 
     /**
@@ -138,38 +193,58 @@ public final class FactionsEvents {
      * block cannot slip through either: a bucket, a flint and steel and a bone meal are all
      * "interaction" by any reading a landowner cares about.</p>
      */
-    @SubscribeEvent
-    static void onRightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
-            .RightClickBlock event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)
-                || !(event.getLevel() instanceof ServerLevel level)) {
-            return;
+    static InteractionResult onRightClickBlock(net.minecraft.world.entity.player.Player who,
+            net.minecraft.world.level.Level world, net.minecraft.world.phys.BlockHitResult hit) {
+        if (!(who instanceof ServerPlayer player) || !(world instanceof ServerLevel level)) {
+            return InteractionResult.PASS;
         }
-        if (FactionProtection.isPublic(level, event.getPos())
-                || FactionProtection.mayInteract(player, level, event.getPos())) {
-            return;
+        net.minecraft.core.BlockPos pos = hit.getBlockPos();
+        if (FactionProtection.isPublic(level, pos)
+                || FactionProtection.mayInteract(player, level, pos)) {
+            return InteractionResult.PASS;
         }
-        event.setCanceled(true);
         // The exact face they clicked, so the refusal appears under the cursor rather than
         // inside the block — which for a lever on a wall is where nobody can see it.
-        refuse(player, level, event.getPos(),
-                event.getHitVec() != null ? event.getHitVec().getLocation() : null);
+        refuse(player, level, pos, hit.getLocation());
+        return InteractionResult.FAIL;
     }
 
     /** A bucket, which no block event covers. See {@link FactionProtection#bucketTrespass}. */
-    @SubscribeEvent
-    static void onRightClickItem(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
-            .RightClickItem event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)
-                || !(event.getLevel() instanceof ServerLevel level)) {
-            return;
+    static InteractionResult onUseItem(net.minecraft.world.entity.player.Player who,
+            net.minecraft.world.level.Level world, net.minecraft.world.InteractionHand hand) {
+        if (!(who instanceof ServerPlayer player) || !(world instanceof ServerLevel level)) {
+            return InteractionResult.PASS;
         }
         net.minecraft.core.BlockPos pos =
-                FactionProtection.bucketTrespass(player, level, event.getItemStack());
-        if (pos != null) {
-            event.setCanceled(true);
-            refuse(player, level, pos);
+                FactionProtection.bucketTrespass(player, level, player.getItemInHand(hand));
+        if (pos == null) {
+            return InteractionResult.PASS;
         }
+        refuse(player, level, pos);
+        return InteractionResult.FAIL;
+    }
+
+    /** Breaking a frame is a left-click, so it arrives as an attack rather than an interaction. */
+    static InteractionResult onAttackEntity(net.minecraft.world.entity.player.Player who,
+            net.minecraft.world.entity.Entity target) {
+        if (!(who instanceof ServerPlayer player)
+                || !(player.level() instanceof ServerLevel level)) {
+            return InteractionResult.PASS;
+        }
+        // Only the furniture. Fighting is the pvp listener's business, and cancelling an attack
+        // here would quietly disarm everybody standing in a claim.
+        if (!(target instanceof net.minecraft.world.entity.decoration.HangingEntity)
+                && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)) {
+            return InteractionResult.PASS;
+        }
+        if (FactionProtection.mayBuild(player, level, target.blockPosition())) {
+            return InteractionResult.PASS;
+        }
+        // Aimed at the entity rather than the block it is standing in. An armour stand's
+        // blockPosition is the floor under its feet, so the refusal appeared at ankle height —
+        // out of shot for anybody stood close enough to have clicked it.
+        refuse(player, level, target.blockPosition(), target.getBoundingBox().getCenter());
+        return InteractionResult.FAIL;
     }
 
     /**
@@ -179,57 +254,19 @@ public final class FactionsEvents {
      * misses them — and they are the first thing a visitor walks off with. An armour stand full
      * of diamond is a chest that forgot to be one.</p>
      */
-    @SubscribeEvent
-    static void onEntityInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
-            .EntityInteract event) {
-        guardEntity(event, event.getTarget());
-    }
-
-    @SubscribeEvent
-    static void onEntityInteractSpecific(net.neoforged.neoforge.event.entity.player
-            .PlayerInteractEvent.EntityInteractSpecific event) {
-        guardEntity(event, event.getTarget());
-    }
-
-    /** Breaking a frame is a left-click, so it arrives as an attack rather than an interaction. */
-    @SubscribeEvent
-    static void onAttackEntity(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)
-                || !(player.level() instanceof ServerLevel level)) {
-            return;
-        }
-        // Only the furniture. Fighting is the pvp listener's business, and cancelling an attack
-        // here would quietly disarm everybody standing in a claim.
-        net.minecraft.world.entity.Entity target = event.getTarget();
-        if (!(target instanceof net.minecraft.world.entity.decoration.HangingEntity)
-                && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)) {
-            return;
-        }
-        if (FactionProtection.mayBuild(player, level, target.blockPosition())) {
-            return;
-        }
-        event.setCanceled(true);
-        // Aimed at the entity rather than the block it is standing in. An armour stand's
-        // blockPosition is the floor under its feet, so the refusal appeared at ankle height —
-        // out of shot for anybody stood close enough to have clicked it.
-        refuse(player, level, target.blockPosition(), target.getBoundingBox().getCenter());
-    }
-
-    private static void guardEntity(net.neoforged.bus.api.ICancellableEvent event,
-            net.minecraft.world.entity.Entity target) {
-        if (!(event instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent e)
-                || !(e.getEntity() instanceof ServerPlayer player)
-                || !(e.getLevel() instanceof ServerLevel level)) {
-            return;
+    static InteractionResult guardEntity(net.minecraft.world.entity.player.Player who,
+            net.minecraft.world.level.Level world, net.minecraft.world.entity.Entity target) {
+        if (!(who instanceof ServerPlayer player) || !(world instanceof ServerLevel level)) {
+            return InteractionResult.PASS;
         }
         // Animals are left alone: a claim is not a reason a wandering cow cannot be fed, and
         // leads and boats are how people get about.
         if (!(target instanceof net.minecraft.world.entity.decoration.HangingEntity)
                 && !(target instanceof net.minecraft.world.entity.decoration.ArmorStand)) {
-            return;
+            return InteractionResult.PASS;
         }
         if (FactionProtection.mayInteract(player, level, target.blockPosition())) {
-            return;
+            return InteractionResult.PASS;
         }
         // The calling card. Turning a frame that already holds something takes nothing and
         // changes nothing that cannot be turned back — but it is unmistakable evidence somebody
@@ -240,10 +277,10 @@ public final class FactionsEvents {
         if (FactionsConfig.ANYONE_MAY_ROTATE_FRAMES.get()
                 && target instanceof net.minecraft.world.entity.decoration.ItemFrame frame
                 && !frame.getItem().isEmpty()) {
-            return;
+            return InteractionResult.PASS;
         }
-        event.setCanceled(true);
         refuse(player, level, target.blockPosition(), target.getBoundingBox().getCenter());
+        return InteractionResult.FAIL;
     }
 
     /**
@@ -269,19 +306,19 @@ public final class FactionsEvents {
      * standing outside and throwing it in, which is exactly the workaround somebody finds within a
      * day of the first wall going up.</p>
      */
-    @SubscribeEvent
-    static void onExplosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) {
+    static void onExplosion(Object where, net.minecraft.world.level.Explosion explosion,
+            java.util.List<?> blocks) {
+        if (!(where instanceof ServerLevel level)) {
             return;
         }
-        boolean tnt = isTnt(event.getExplosion().getDirectSourceEntity());
+        boolean tnt = isTnt(explosion.getDirectSourceEntity());
         if (tnt ? !FactionsConfig.BLOCK_TNT.get() : !FactionsConfig.BLOCK_MOB_EXPLOSIONS.get()) {
             return;
         }
         FactionStore store = FactionStore.get(level.getServer());
         String dim = FactionBridge.dimensionOf(level);
-        event.getAffectedBlocks().removeIf(pos ->
-                store.ownerOf(dim, pos.getX() >> 4, pos.getZ() >> 4).isPresent());
+        blocks.removeIf(at -> at instanceof net.minecraft.core.BlockPos pos
+                && store.ownerOf(dim, pos.getX() >> 4, pos.getZ() >> 4).isPresent());
     }
 
     private static boolean isTnt(net.minecraft.world.entity.Entity source) {
@@ -384,31 +421,34 @@ public final class FactionsEvents {
      * second implementation would eventually disagree with the first in a way that depended on
      * whether an arrow was involved.</p>
      */
-    @SubscribeEvent
-    static void onPlayerDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            FactionPowerEvents.onDeath(player, event.getSource());
+    static void onPlayerDeath(net.minecraft.world.entity.LivingEntity entity,
+            net.minecraft.world.damagesource.DamageSource source) {
+        if (entity instanceof ServerPlayer player) {
+            FactionPowerEvents.onDeath(player, source);
         }
     }
 
     /** A mob dropping experience restores power to whoever killed it. */
-    @SubscribeEvent
-    static void onExperienceDrop(
-            net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent event) {
-        if (event.getAttackingPlayer() instanceof ServerPlayer killer) {
-            FactionPowerEvents.onExperience(killer, event.getOriginalExperience());
+    static void onExperienceDrop(Object lastHitBy, int amount) {
+        if (lastHitBy instanceof ServerPlayer killer) {
+            FactionPowerEvents.onExperience(killer, amount);
         }
     }
 
     /**
-     * Name a taken standard's drop.
+     * Name a taken standard's drop, as it enters the world.
      *
      * <p>Vanilla's banner loot table does not copy a block entity's custom name onto the item, so
-     * naming the block when it was designated is not enough — the drop has to be named again here,
+     * naming the block when it was designated is not enough: the drop has to be named again here,
      * where the item finally exists.</p>
+     *
+     * <p>NeoForge has {@code BlockDropsEvent} for this and Fabric has nothing like it. An item
+     * entering the world at the exact block a standard has just been broken from is the same
+     * moment; {@link FactionStandards#nameDrop} keeps it to that one tick.</p>
      */
-    @SubscribeEvent
-    static void onBlockDrops(net.neoforged.neoforge.event.level.BlockDropsEvent event) {
-        FactionStandards.renameDrops(event.getPos(), event.getDrops());
+    static void onItemJoin(net.minecraft.world.entity.Entity entity) {
+        if (entity instanceof net.minecraft.world.entity.item.ItemEntity item) {
+            FactionStandards.nameDrop(item);
+        }
     }
 }
