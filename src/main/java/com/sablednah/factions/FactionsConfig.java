@@ -437,7 +437,7 @@ public final class FactionsConfig {
                         "peaceful as well, which keeps them out of wars.",
                         "EMPTY, and so off, by default: with nothing on the server granting",
                         "reputation, a link would refuse every alliance it governs.")
-                .defineListAllowEmpty("links", java.util.List.of(),
+                .defineListAllowEmpty(java.util.List.of("links"), java.util.List::of,
                         o -> o instanceof String);
         b.pop();
 

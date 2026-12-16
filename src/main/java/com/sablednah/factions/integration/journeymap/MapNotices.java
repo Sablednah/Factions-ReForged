@@ -1,13 +1,12 @@
 package com.sablednah.factions.integration.journeymap;
 
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.client.event.ClientChatReceivedEvent;
-import net.minecraftforge.client.event.ScreenEvent;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 
 /**
  * The server's answer to a map click, shown on the map.
@@ -64,29 +63,37 @@ final class MapNotices {
         armedOn = Minecraft.getInstance().screen;
     }
 
-    @SubscribeEvent
-    static void onSystemChat(ClientChatReceivedEvent.System event) {
+    /** FABRIC LINE: what {@code NeoForge.EVENT_BUS.register} does with the methods below. */
+    static void register() {
+        ClientReceiveMessageEvents.GAME.register((line, overlay) -> onSystemChat(line));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> onLoggingOut());
+        // Fabric's per-screen events are reset whenever a screen is (re)initialised, so this is
+        // registered each time: the documented pattern.
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
+                ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, partial) ->
+                        onRender(s, graphics)));
+    }
+
+    private static void onSystemChat(net.minecraft.network.chat.Component line) {
         if (System.currentTimeMillis() > armedUntil) {
             return;
         }
         armedUntil = 0;     // one reply per click; the rest of the conversation is chat's business
-        message = event.getMessage().getString();
+        message = line.getString();
         since = System.currentTimeMillis();
     }
 
-    @SubscribeEvent
-    static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+    private static void onLoggingOut() {
         message = null;
         armedUntil = 0;
         armedOn = null;
     }
 
-    @SubscribeEvent
-    static void onRender(ScreenEvent.Render.Post event) {
-        if (event.getScreen() != armedOn) {
+    private static void onRender(Screen screen, GuiGraphics graphics) {
+        if (screen != armedOn) {
             return;
         }
-        draw(event.getGuiGraphics(), Minecraft.getInstance().font);
+        draw(graphics, Minecraft.getInstance().font);
     }
 
     private static void draw(GuiGraphics graphics, Font font) {

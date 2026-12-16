@@ -18,7 +18,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.server.ServerLifecycleHooks;
 
 import com.sablednah.standards.neoforge.Lang;
 
@@ -111,11 +110,8 @@ public class FactionsJourneyMapPlugin implements IServerPlugin {
         // ⚠ Changes only mark the map dirty; this pushes, at most once a second. Each push rebuilds
         // every faction's shape for every player online, and it used to run once per change — so a
         // pack claiming a camp chunk by chunk, or autoclaim walking a border, paid it per chunk.
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-                (net.minecraftforge.event.TickEvent.ServerTickEvent event) -> {
-                    if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) {
-                        return;
-                    }
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
+                ticked -> {
                     if (++ticks % FLUSH_TICKS != 0) {
                         return;
                     }
@@ -149,26 +145,15 @@ public class FactionsJourneyMapPlugin implements IServerPlugin {
         // ⚠ A player who has just arrived has no overlays and no pins at all — JourneyMap does not
         // replay what was pushed before they connected. Registered here rather than in Factions'
         // own event wiring so that with JourneyMap absent this listener never exists either.
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-                (net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
-                    if (event.getEntity() instanceof ServerPlayer player) {
-                        showEverythingTo(player);
-                    }
-                });
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-                (net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) -> {
-                    if (event.getEntity() instanceof ServerPlayer player) {
-                        safely(() -> claims.forget(player));
-                    }
-                });
+        com.sablednah.factions.platform.FabricHooks.playerJoined =
+                player -> showEverythingTo((ServerPlayer) player);
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register(
+                (handler, server) -> safely(() -> claims.forget(handler.player)));
         // Changing dimension is the same problem wearing a different hat: overlays are per
         // dimension, so the ones they were sent for the overworld say nothing about the nether.
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-                (net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) -> {
-                    if (event.getEntity() instanceof ServerPlayer player) {
-                        showEverythingTo(player);
-                    }
-                });
+        net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents
+                .AFTER_PLAYER_CHANGE_WORLD.register(
+                        (player, from, to) -> showEverythingTo(player));
 
         Factions.LOGGER.info(
                 "JourneyMap server API found — faction territory and standards will be mapped");
@@ -187,7 +172,7 @@ public class FactionsJourneyMapPlugin implements IServerPlugin {
      * notification arrives from wherever the claim happened.</p>
      */
     private void refreshClaims() {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        MinecraftServer server = com.sablednah.standards.platform.Platform.server();
         if (server == null || claims == null) {
             return;
         }
@@ -205,7 +190,7 @@ public class FactionsJourneyMapPlugin implements IServerPlugin {
     }
 
     private void refreshStandards() {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        MinecraftServer server = com.sablednah.standards.platform.Platform.server();
         if (server == null || api == null) {
             return;
         }

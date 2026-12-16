@@ -58,7 +58,7 @@ final class FactionsProtectionCheck {
 
     /** The one line that differs between loaders. */
     private static ServerPlayer fakePlayer(ServerLevel level, GameProfile profile) {
-        return net.minecraftforge.common.util.FakePlayerFactory.get(level, profile);
+        return net.fabricmc.fabric.api.entity.FakePlayer.get(level, profile);
     }
 
     static void run(MinecraftServer server, BiConsumer<String, Boolean> check) {

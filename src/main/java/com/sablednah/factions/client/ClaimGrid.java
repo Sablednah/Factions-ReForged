@@ -4,8 +4,6 @@ import com.sablednah.factions.ClaimsNearbyPayload;
 
 import net.minecraft.client.Minecraft;
 
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 
 /**
  * The last claim map the server sent, and nothing else.
@@ -76,8 +74,7 @@ public final class ClaimGrid {
      * wrong — it looks plausible, in the wrong place, in a world where those chunks belong to
      * somebody else entirely.</p>
      */
-    @SubscribeEvent
-    static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+    static void onLoggingOut() {
         current = null;
         version++;
         // The next server is a different server, and has its own ceiling to be told about.

@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "com.sablednah.factions.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "ItemStackUseOnMixin",
+    "LevelSetBlockMixin",
+    "ExplosionMixin",
+    "PlayerListJoinMixin",
+    "LivingEntityExperienceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

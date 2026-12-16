@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["Sablednah"],
+  "contact": {
+    "homepage": "https://github.com/Sablednah/Factions-ReForged",
+    "sources": "https://github.com/Sablednah/Factions-ReForged",
+    "issues": "https://github.com/Sablednah/Factions-ReForged/issues"
+  },
+  "license": "${mod_license}",
+  "icon": "factions.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.sablednah.factions.Factions"],
+    "client": ["com.sablednah.factions.client.FactionsClient"],
+    "journeymap": ["com.sablednah.factions.integration.journeymap.FactionsJourneyMapClientPlugin"],
+    "journeymap_server": ["com.sablednah.factions.integration.journeymap.FactionsJourneyMapPlugin"]
+  },
+  "mixins": ["factions.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16",
+    "fabric-api": "*",
+    "standards": "${standards_version_range}",
+    "forgeconfigapiport": "${forge_config_api_port_range}",
+    "minecraft": "${fabric_minecraft_version_range}",
+    "java": ">=17"
+  },
+  "suggests": { "journeymap": "*" }
+}

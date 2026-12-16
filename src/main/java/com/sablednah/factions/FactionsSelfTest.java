@@ -4,8 +4,6 @@ import java.util.List;
 
 import com.sablednah.standards.neoforge.Lang;
 
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.event.server.ServerStartedEvent;
 
 /**
  * The arithmetic that decides who owns what, checked on start.
@@ -23,12 +21,14 @@ public final class FactionsSelfTest {
     private int passed;
     private int failed;
 
-    @SubscribeEvent
-    static void onServerStarted(ServerStartedEvent event) {
-        if (!Boolean.getBoolean("standards.selftest")) {
-            return;
-        }
-        new FactionsSelfTest().run(event.getServer());
+    /** FABRIC LINE: after Standards' block, which registers later than us and must still run first. */
+    static void register() {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(
+                FactionsEvents.AFTER_STANDARDS, server -> {
+                    if (Boolean.getBoolean("standards.selftest")) {
+                        new FactionsSelfTest().run(server);
+                    }
+                });
     }
 
     private void run(net.minecraft.server.MinecraftServer server) {

@@ -92,12 +92,11 @@ public class FactionsJourneyMapClientPlugin implements IClientPlugin {
         ClientEventRegistry.MAPPING_EVENT.subscribe(Factions.MODID,
                 event -> safely(() -> onMapping(event)));
         // Refusals are chat, and chat is behind the fullscreen map. See MapNotices.
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(MapNotices.class);
+        MapNotices.register();
         // The client outlives the world, and this plugin with it. Claim mode left on in one world
         // must not be waiting in the next, where right-clicking to pan would claim or unclaim.
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-                (net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) ->
-                        claimMode = false);
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, client) -> claimMode = false);
         Factions.LOGGER.info("JourneyMap client API found — faction claims layer and claim mode added");
     }
 

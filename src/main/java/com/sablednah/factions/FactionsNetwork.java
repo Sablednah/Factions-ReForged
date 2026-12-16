@@ -1,66 +1,58 @@
 package com.sablednah.factions;
 
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.network.NetworkDirection;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
- * Factions' optional client channel.
+ * Factions' optional client channels: two clientbound payloads.
  *
- * <p>Two clientbound payloads, plain records on one {@code SimpleChannel}, which is how Forge
- * 1.20.1 carries them. {@code acceptMissingOr} on both sides is what makes it optional: a vanilla
- * client, or one without Factions, joins and simply never receives them.</p>
+ * <p>FABRIC 1.20.1: Fabric API 0.92 predates payload types. A channel is an id and a byte buffer,
+ * declared by the client's {@code registerGlobalReceiver} ({@code FactionsClient}), so there is
+ * nothing to register here. A vanilla client never declares them.</p>
  *
  * <p><b>The send lives here on this line</b>, where the newer ones call Standards'
- * {@code Net.sendIfAble}. Standards' version of that method sends on Standards' own channel and
- * can only name Standards' own payloads, so ours needs the same guard over ours. Same name and
- * same answer, so the call sites read alike everywhere: it returns whether the payload went, and
- * a caller with a text fallback uses that.</p>
+ * {@code Net.sendIfAble}. Standards' version of that method can only encode Standards' own
+ * payloads here, so ours needs the same guard over ours. Same name and same answer, so the call
+ * sites read alike everywhere: it returns whether the payload went, and a caller with a text
+ * fallback uses that.</p>
  */
 public final class FactionsNetwork {
 
-    public static final String VERSION = "1";
-
-    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(Factions.MODID, "main"), () -> VERSION,
-            NetworkRegistry.acceptMissingOr(VERSION), NetworkRegistry.acceptMissingOr(VERSION));
-
-    /** Called from the mod constructor; Forge 47 registers channels then, not from an event. */
-    public static void register() {
-        CHANNEL.messageBuilder(FactionPanelPayload.class, 0, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((payload, buf) -> FactionPanelPayload.encode(buf, payload))
-                .decoder(FactionPanelPayload::decode)
-                .consumerMainThread((payload, context) -> {
-                    com.sablednah.factions.client.FactionPanelData.accept(payload);
-                    context.get().setPacketHandled(true);
-                })
-                .add();
-        // The claims around the player, for a client that can draw them as geometry. The
-        // particles stay for everybody else — see FactionBorders.sendGrid.
-        CHANNEL.messageBuilder(ClaimsNearbyPayload.class, 1, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((payload, buf) -> ClaimsNearbyPayload.encode(buf, payload))
-                .decoder(ClaimsNearbyPayload::decode)
-                .consumerMainThread((payload, context) -> {
-                    com.sablednah.factions.client.ClaimGrid.accept(payload);
-                    context.get().setPacketHandled(true);
-                })
-                .add();
-    }
+    public static final ResourceLocation PANEL =
+            new ResourceLocation(Factions.MODID, "panel");
+    public static final ResourceLocation CLAIMS =
+            new ResourceLocation(Factions.MODID, "claims_nearby");
 
     /** Send it if this player's client has Factions; otherwise do nothing and say so. */
     public static boolean sendIfAble(ServerPlayer player, Object payload) {
+        ResourceLocation channel = payload instanceof FactionPanelPayload ? PANEL : CLAIMS;
         // The fake-player and connection checks are Standards' Net.listening, for its reasons.
-        if (player.connection == null || player instanceof FakePlayer
-                || !player.connection.connection.isConnected()
-                || !CHANNEL.isRemotePresent(player.connection.connection)) {
+        if (player.connection == null
+                || player instanceof net.fabricmc.fabric.api.entity.FakePlayer
+                || !player.connection.isAcceptingMessages()
+                || !ServerPlayNetworking.canSend(player, channel)) {
             return false;
         }
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), payload);
+        FriendlyByteBuf buf = PacketByteBufs.create();
+        if (payload instanceof FactionPanelPayload panel) {
+            FactionPanelPayload.encode(buf, panel);
+        } else {
+            ClaimsNearbyPayload.encode(buf, (ClaimsNearbyPayload) payload);
+        }
+        ServerPlayNetworking.send(player, channel, buf);
         return true;
+    }
+
+    /** For the client's receivers, which are in another package. */
+    public static FactionPanelPayload readPanel(FriendlyByteBuf buf) {
+        return FactionPanelPayload.decode(buf);
+    }
+
+    public static ClaimsNearbyPayload readClaims(FriendlyByteBuf buf) {
+        return ClaimsNearbyPayload.decode(buf);
     }
 
     private FactionsNetwork() {}

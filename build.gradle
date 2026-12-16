@@ -1,7 +1,9 @@
+// Factions ReForged on FABRIC. Loom with Mojang's official mappings, as Standards' own Fabric build,
+// so the source names are the NeoForge lines' own; what differs is the loader layer. Loom's version
+// comes from the root build, which has already put it on the classpath.
 plugins {
+    id 'fabric-loom'
     id 'java-library'
-    id 'maven-publish'
-    id 'net.neoforged.moddev.legacyforge'
 }
 
 repositories {
@@ -12,6 +14,8 @@ repositories {
         url = 'https://maven.blamejared.com'
         content { includeGroup 'info.journeymap' }
     }
+    // Forge Config API Port: NeoForge's ModConfigSpec on Fabric.
+    maven { name = 'Fuzs'; url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' }
 }
 
 // A Windows-side dev client must not build into the same directory the running WSL dev server
@@ -29,26 +33,33 @@ if (project.hasProperty('winClient')) {
     layout.buildDirectory = layout.projectDirectory.dir("build-win-${project.winClient}")
 }
 
-version = "${factions_mod_version}+mc${minecraft_version}"
+// The loader is in the name because the NeoForge jar for the same Minecraft sits beside it.
+version = "${factions_mod_version}+mc${minecraft_version}-fabric"
 group = factions_mod_group_id
 base.archivesName = factions_mod_id
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+// 1.20.1 runs on Java 17, but Loom needs Gradle on Java 21: compile on 21 for release 17, as
+// Standards does on this line.
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-legacyForge {
-    version = project.forge_version
-
-    // No runs of its own. The dev server lives in the Standards project and loads both mods —
-    // testing a faction against the mod it depends on is the only test worth running, and a
-    // second server that has Standards missing would prove nothing.
-    mods {
-        "${factions_mod_id}" {
-            sourceSet(sourceSets.main)
-        }
-    }
-}
+// No runs of its own. The dev server and the self-test live in the Standards project and load both
+// mods — testing a faction against the mod it depends on is the only test worth running.
+tasks.matching { it.name in ['runServer', 'runClient'] }.configureEach { enabled = false }
 
 dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    // Both come with Standards at run time (the first nested in its jar, the second a dependency
+    // it declares and so do we). Compile-only here: nothing of either is shipped in our jar.
+    // Without its Fabric API: 0.3.1 asks for 1.20.4's, which would win over ours and let us compile
+    // against things a 1.20.1 server does not have.
+    modCompileOnly("me.lucko:fabric-permissions-api:${fabric_permissions_api_version}") {
+        exclude group: 'net.fabricmc.fabric-api'
+    }
+    modCompileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forge_config_api_port_version}"
+
     // A HARD dependency, deliberately. Factions is built on Standards' groups and claims seams,
     // its Lang catalogue, its SafeLoc, its teleport warmups and its economy — and re-implementing
     // any of those to stay independent would be worse for both.
@@ -67,17 +78,19 @@ dependencies {
     //
     // If Factions needs a SEAM to grow, the seam is wrong and should grow. If it needs a utility
     // made public, that is ordinary library work.
-    implementation rootProject
+    //
+    // The unremapped classes: Standards as it was compiled, in the same names we compile in.
+    implementation project(path: ':', configuration: 'namedElements')
 
     // JourneyMap's API — COMPILE ONLY, never shipped in our jar.
     //
     // Every journeymap.* reference lives in integration/journeymap and nothing outside that package
-    // may reference it. JourneyMap finds the plugin classes itself by scanning for
-    // @JourneyMapPlugin, so with JourneyMap absent they are never loaded and the missing API is
+    // may reference it. JourneyMap finds the plugin classes through
+    // fabric.mod.json's "journeymap" (client) and "journeymap_server" entrypoints, so with JourneyMap absent they are never loaded and the missing API is
     // never missed. That is what makes this a true soft dependency rather than a declared one.
     //
     // Verify it stayed out: `unzip -l <jar> | grep journeymap/api` must come back empty.
-    modCompileOnly "info.journeymap:journeymap-api-forge:${journeymap_api_version}"
+    modCompileOnly "info.journeymap:journeymap-api-fabric:${journeymap_api_version}"
 }
 
 // The build stamp — same four values and the same field names as Standards and LegendQuest, so one
@@ -119,24 +132,14 @@ var buildTime = commitEpoch
         : "unknown"
 logger.lifecycle("Factions build stamp: ${buildCommit} on ${buildBranch} at ${buildTime}")
 
+// The build stamp's resource, read by BuildInfo. fabric.mod.json expands in processResources below.
 var generateModMetadata = tasks.register("generateFactionsModMetadata", ProcessResources) {
     var replaceProperties = [
-            minecraft_version      : minecraft_version,
-            minecraft_version_range: minecraft_version_range,
-            forge_version_min      : forge_version_min,
-            loader_version_range   : loader_version_range,
-            mod_id                 : factions_mod_id,
-            mod_name               : factions_mod_name,
-            mod_license            : mod_license,
-            mod_version            : factions_mod_version,
-            mod_authors            : mod_authors,
-            mod_description        : factions_mod_description,
-            standards_mod_id       : mod_id,
-            standards_version_range: "[${mod_version},)",
-            journeymap_version_range: journeymap_version_range,
-            build_commit           : buildCommit,
-            build_branch           : buildBranch,
-            build_time             : buildTime,
+            minecraft_version: minecraft_version,
+            mod_version      : factions_mod_version,
+            build_commit     : buildCommit,
+            build_branch     : buildBranch,
+            build_time       : buildTime,
     ]
     inputs.properties replaceProperties
     expand replaceProperties
@@ -144,7 +147,17 @@ var generateModMetadata = tasks.register("generateFactionsModMetadata", ProcessR
     into "build/generated/sources/modMetadata"
 }
 sourceSets.main.resources.srcDir generateModMetadata
-legacyForge.ideSyncTask generateModMetadata
+
+processResources {
+    var props = [mod_id: factions_mod_id, mod_name: factions_mod_name,
+                 mod_version: factions_mod_version, mod_description: factions_mod_description,
+                 mod_license: mod_license,
+                 standards_version_range: ">=${mod_version}",
+                 fabric_minecraft_version_range: fabric_minecraft_version_range,
+                 forge_config_api_port_range: forge_config_api_port_range]
+    inputs.properties props
+    filesMatching('fabric.mod.json') { expand props }
+}
 
 // The same four as manifest attributes, for inspecting a jar without loading it.
 tasks.named('jar', Jar) {

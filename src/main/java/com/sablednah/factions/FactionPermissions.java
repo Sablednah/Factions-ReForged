@@ -3,14 +3,13 @@ package com.sablednah.factions;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.sablednah.standards.platform.PermissionAPI;
+import com.sablednah.standards.platform.PermissionNode;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.server.permission.PermissionAPI;
-import net.minecraftforge.server.permission.events.PermissionGatherEvent;
-import net.minecraftforge.server.permission.nodes.PermissionNode;
-import net.minecraftforge.server.permission.nodes.PermissionTypes;
 
 /**
  * The permission nodes Factions declares — and there are deliberately very few.
@@ -49,7 +48,7 @@ public final class FactionPermissions {
 
     private static PermissionNode<Boolean> node(String path, boolean opsByDefault) {
         PermissionNode<Boolean> created = new PermissionNode<>(
-                Factions.MODID, path, PermissionTypes.BOOLEAN,
+                Factions.MODID, path,
                 (player, uuid, context) -> opsByDefault
                         && player != null
                         && player.hasPermissions(Commands.LEVEL_GAMEMASTERS));
@@ -57,10 +56,20 @@ public final class FactionPermissions {
         return created;
     }
 
-    @SubscribeEvent
-    static void onGather(PermissionGatherEvent.Nodes event) {
-        NODES.forEach(event::addNodes);
-        Factions.LOGGER.info("Factions: registered {} permission node(s)", NODES.size());
+    /**
+     * FABRIC LINE: add our nodes to the list Standards keeps, where NeoForge has a gather event.
+     * After Standards has written its own, because that call replaces the list. Checking a node
+     * never needed this; {@code /rank}'s tab-complete and its overview read it.
+     */
+    static void register() {
+        ServerLifecycleEvents.SERVER_STARTING.addPhaseOrdering(
+                net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, FactionsEvents.AFTER_STANDARDS);
+        ServerLifecycleEvents.SERVER_STARTING.register(FactionsEvents.AFTER_STANDARDS, server -> {
+            List<PermissionNode<?>> all = new ArrayList<>(PermissionAPI.getRegisteredNodes());
+            all.addAll(NODES);
+            PermissionAPI.setRegisteredNodes(all);
+            Factions.LOGGER.info("Factions: registered {} permission node(s)", NODES.size());
+        });
     }
 
     public static boolean has(ServerPlayer player, PermissionNode<Boolean> node) {

@@ -1,14 +1,20 @@
 package com.sablednah.factions.client;
 
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.common.MinecraftForge;
 
+import com.sablednah.factions.ClaimsNearbyPayload;
+import com.sablednah.factions.FactionPanelPayload;
 import com.sablednah.factions.Factions;
+import com.sablednah.factions.FactionsNetwork;
 import com.sablednah.standards.api.actions.Actions;
 import com.sablednah.standards.client.panels.Panels;
+
+import fuzs.forgeconfigapiport.api.config.v2.ForgeConfigRegistry;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraftforge.fml.config.ModConfig;
 
 /**
  * Factions' client half — one screen, and nothing a dedicated server may load.
@@ -17,10 +23,11 @@ import com.sablednah.standards.client.panels.Panels;
  * as text and every other command is unchanged, which is the rule the whole client half of this
  * pair is built on.</p>
  */
-public final class FactionsClient {
+public class FactionsClient implements ClientModInitializer {
 
-    /** From the mod constructor, on a client only. Forge 47 has no client-side {@code @Mod}. */
-    public static void init(IEventBus modEventBus) {
+    /** FABRIC LINE: the {@code client} entrypoint, where NeoForge has a second {@code @Mod}. */
+    @Override
+    public void onInitializeClient() {
         // The panel button toggles a pane on the inventory screen rather than opening a screen, so
         // it registers a HANDLER rather than a screen: "make one and show it" cannot express an
         // second press putting it away. Guarded because Standards is a hard dependency but an
@@ -45,15 +52,31 @@ public final class FactionsClient {
         // draws only what comes back — so the two paths are the same command, differing only in
         // whether anybody was listening for the answer.
 
-        net.minecraftforge.fml.ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, FactionsClientConfig.SPEC);
+        ForgeConfigRegistry.INSTANCE.register(Factions.MODID, ModConfig.Type.CLIENT,
+                FactionsClientConfig.SPEC);
 
-        modEventBus.addListener(FactionsClient::onRegisterKeys);
-        MinecraftForge.EVENT_BUS.addListener(FactionsClient::onRenderLevel);
-        MinecraftForge.EVENT_BUS.register(ClaimGrid.class);
-        MinecraftForge.EVENT_BUS.addListener(
-                (net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) ->
-                        FactionPanelData.forget());
-        MinecraftForge.EVENT_BUS.addListener(FactionsClient::onClientTick);
+        // The receiving half of FactionsNetwork. 1.20.1: an id and a byte buffer, handled on the
+        // NETTY thread, so decode here while the buffer is live and hand the result to the client
+        // thread, which is where the newer API runs its handlers.
+        ClientPlayNetworking.registerGlobalReceiver(FactionsNetwork.PANEL,
+                (client, handler, buf, reply) -> {
+                    FactionPanelPayload payload = FactionsNetwork.readPanel(buf);
+                    client.execute(() -> FactionPanelData.accept(payload));
+                });
+        ClientPlayNetworking.registerGlobalReceiver(FactionsNetwork.CLAIMS,
+                (client, handler, buf, reply) -> {
+                    ClaimsNearbyPayload payload = FactionsNetwork.readClaims(buf);
+                    client.execute(() -> ClaimGrid.accept(payload));
+                });
+
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(
+                FactionsClient::onRenderLevel);
+        onRegisterKeys();
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            ClaimGrid.onLoggingOut();
+            FactionPanelData.forget();
+        });
+        ClientTickEvents.END_CLIENT_TICK.register(client -> onClientTick());
     }
 
     private static ClaimBorderRenderer borders;
@@ -63,14 +86,12 @@ public final class FactionsClient {
      *
      * <p>The newer lines reach vanilla's debug gizmos instead; see {@link ClaimBorderRenderer}.</p>
      */
-    private static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
-            return;
-        }
+    private static void onRenderLevel(
+            net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext context) {
         if (borders == null) {
             borders = new ClaimBorderRenderer(net.minecraft.client.Minecraft.getInstance());
         }
-        borders.render(event.getPoseStack().last(), event.getCamera().getPosition());
+        borders.render(context.matrixStack().last(), context.camera().getPosition());
     }
 
     /**
@@ -93,8 +114,8 @@ public final class FactionsClient {
      * match</b>. This sent {@code f border} for its whole life and could not have worked; the key
      * was unbound then, so nothing had ever pressed it. The command now answers to both.</p>
      */
-    private static void onRegisterKeys(RegisterKeyMappingsEvent event) {
-        event.register(BORDER_KEY);
+    private static void onRegisterKeys() {
+        KeyBindingHelper.registerKeyBinding(BORDER_KEY);
     }
 
     private static final net.minecraft.client.KeyMapping BORDER_KEY =
@@ -104,10 +125,7 @@ public final class FactionsClient {
                     // it from an id so the lang file is the same on every line.
                     "key.category." + Factions.MODID + ".main");
 
-    private static void onClientTick(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
-        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) {
-            return;
-        }
+    private static void onClientTick() {
         while (BORDER_KEY.consumeClick()) {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             if (mc.getConnection() != null) {

@@ -583,24 +583,7 @@ public final class FactionStandards {
     }
 
     /**
-     * End of the tick: whatever a broken standard was going to drop, it has dropped.
-     *
-     * <p>A flag broken in creative drops nothing, and its entry would otherwise wait there to name
-     * the next banner broken in the same place.</p>
-     */
-    static void dropsSettled() {
-        JUST_TAKEN.clear();
-    }
-
-    /**
-     * Rename a broken standard's drop.
-     *
-     * <p>Vanilla's banner loot table does <b>not</b> carry a block entity's custom name onto the
-     * item, so naming the block at designation, which made it visibly a standard while it stood,
-     * was necessary and not sufficient: the item has to be named again on the way out.</p>
-     *
-     * <p>Patterns survive on their own, so a taken flag still looks exactly like the one that was
-     * flying.</p>
+     * The one item that fell from a standard, caught as it enters the world.
      *
      * @return true if this item fell from a standard
      */
@@ -611,6 +594,11 @@ public final class FactionStandards {
             return false;
         }
         return renameDrops(item.blockPosition(), java.util.List.of(item));
+    }
+
+    /** End of the tick: whatever a broken standard was going to drop, it has dropped. */
+    static void dropsSettled() {
+        JUST_TAKEN.clear();
     }
 
     static boolean renameDrops(BlockPos pos, java.util.List<?> drops) {
