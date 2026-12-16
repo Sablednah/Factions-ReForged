@@ -318,14 +318,26 @@ they do not have. Your players install nothing unless they want to.
 
 ## Requirements
 
-Built for three Minecraft lines. **Take the jar that names your version** — every file carries it,
-so `factions-1.2.0+mc26.1.2.jar` is the 26.1 one, and take the matching Standards jar with it.
+Built for six Minecraft versions, each on Fabric and on NeoForge (Forge for 1.20.1). **Take the jar
+that names your version and loader** — every file carries both, so `factions-1.13.2+mc26.1.2.jar` is
+the 26.1 one for NeoForge and `factions-1.13.2+mc1.21.1-fabric.jar` is 1.21.1 for Fabric. Take the
+matching [SableCraft Standards](https://www.curseforge.com/minecraft/mc-mods/sablecraft-standards)
+jar with it, 1.13.4 or later.
 
-| Minecraft | NeoForge | Java | Depends on |
+| Minecraft | Loader | Java | Jar |
 |---|---|---|---|
-| 1.21.11 | 21.11+ | **21** | [SableCraft Standards](https://www.curseforge.com/minecraft/mc-mods/sablecraft-standards) 1.8.0+ |
-| 26.1.x | 26.1+ | **25** | Standards 1.8.0+ |
-| 26.2.x | 26.2+ | **25** | Standards 1.8.0+ |
+| 26.3 | NeoForge 26.3.0.58-beta+ | **25** | `…+mc26.3.jar` |
+| 26.3 | Fabric Loader 0.16+ | **25** | `…+mc26.3-fabric.jar` |
+| 26.2.x | NeoForge 26.2+ | **25** | `…+mc26.2.jar` |
+| 26.2.x | Fabric Loader 0.16+ | **25** | `…+mc26.2-fabric.jar` |
+| 26.1.x | NeoForge 26.1+ | **25** | `…+mc26.1.2.jar` |
+| 26.1.x | Fabric Loader 0.16+ | **25** | `…+mc26.1.2-fabric.jar` |
+| 1.21.11 | NeoForge 21.11+ | **21** | `…+mc1.21.11.jar` |
+| 1.21.11 | Fabric Loader 0.16+ | **21** | `…+mc1.21.11-fabric.jar` |
+| 1.21.1 | NeoForge 21.1+ | **21** | `…+mc1.21.1.jar` |
+| 1.21.1 | Fabric Loader 0.16+ | **21** | `…+mc1.21.1-fabric.jar` |
+| 1.20.1 | Forge 47.1+ | **17** | `…+mc1.20.1.jar` |
+| 1.20.1 | Fabric Loader 0.16+ | **17** | `…+mc1.20.1-fabric.jar` |
 
 ⚠ **26.x needs Java 25, not 21.** That is Minecraft's requirement rather than ours, and it is the
 one thing here that will stop a server booting — with an error that does not obviously say so.
@@ -333,6 +345,13 @@ one thing here that will stop a server booting — with an error that does not o
 Standards is a **hard dependency and deliberately so**: the claims and groups seams, the message
 catalogue, the safe-landing search, the teleport warmups, the chat router and the economy are all
 borrowed rather than reimplemented. Install both on the server; your players install neither.
+
+**On Fabric, add [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api) and
+[Forge Config API Port](https://www.curseforge.com/minecraft/mc-mods/forge-config-api-port)** beside
+them. Standards needs the same two, so there is nothing extra to find.
+
+The JourneyMap layer needs JourneyMap 6. That only matters on 1.20.1, where version 5 is still
+common: with it, everything else works and the map has no territory on it.
 
 ## Raids — an attack that is an event, not a discovery
 

@@ -14,6 +14,12 @@
 # The Minecraft version defaults to `minecraft_version` in gradle.properties, so a single-version
 # mod needs no argument and cannot drift from what was actually built.
 #
+# The LOADER is read out of the jar — fabric.mod.json, META-INF/neoforge.mods.toml or
+# META-INF/mods.toml (Forge) — never assumed. Since 1.13.2 one release carries NeoForge, Forge and
+# Fabric jars, and 1.21.1 exists on two of them, so a Fabric jar tagged NeoForge would be offered to
+# exactly the people who cannot load it. A Fabric jar also gets Fabric API and Forge Config API Port
+# as required dependencies, read from its own fabric.mod.json, beside the one every jar has: Standards.
+#
 # CurseForge wants numeric game-version IDs rather than names, and those IDs change as new versions
 # are added, so they are looked up from the API every run instead of being hardcoded.
 #
@@ -32,9 +38,9 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 JAR="${1:?usage: curseforge-upload.sh <jar> [mc-version] [changelog-file] [release-type]}"
 # This project inherits minecraft_version from the Standards build that drives it, so read it from
-# there too when nothing is passed — a copy here would be a second place for it to drift.
+# there when nothing is passed — a copy here would be a second place for it to drift.
 MC_VERSION="${2:-$(sed -n 's/^minecraft_version=\(.*\)$/\1/p' \
-    "$HERE/gradle.properties" "$HERE/../SableCraft-Standards/gradle.properties" 2>/dev/null | head -1)}"
+    "$HERE/../SableCraft-Standards/gradle.properties" 2>/dev/null | head -1)}"
 CHANGELOG_FILE="${3:-}"
 RELEASE_TYPE="${4:-release}"
 
@@ -81,7 +87,30 @@ if mc is None:
     sys.exit(f"!! CurseForge does not list Minecraft '{want}' yet.\n"
              "!! Closest names it does know:\n     " + "\n     ".join(near[-12:]))
 
-loader = by_name.get("NeoForge")
+# Which loader this jar is for, from the metadata inside it. Exactly one must be present: a jar
+# carrying none is not ours, and guessing would put it in front of the wrong players.
+with zipfile.ZipFile(os.environ["JAR"]) as zf:
+    names = set(zf.namelist())
+    fabric_meta = json.loads(zf.read("fabric.mod.json")) if "fabric.mod.json" in names else None
+if fabric_meta is not None:
+    loader_name = "Fabric"
+elif "META-INF/neoforge.mods.toml" in names:
+    loader_name = "NeoForge"
+elif "META-INF/mods.toml" in names:
+    loader_name = "Forge"
+else:
+    sys.exit("!! The jar has no fabric.mod.json, neoforge.mods.toml or mods.toml — which loader is it for?")
+loader = by_name.get(loader_name)
+if not loader:
+    sys.exit(f"!! CurseForge has no '{loader_name}' loader tag — refusing to upload untagged.")
+
+# CurseForge slugs for the Fabric mod ids we may depend on. Only ids listed here become relations;
+# fabricloader, minecraft and java are not CurseForge projects.
+# ⚠ A slug is the project's CURRENT one, read from its URL on curseforge.com. An old slug that the
+# website still redirects is refused here ("Invalid slug in project relations", error 1018), and it
+# fails the whole file: two of Standards' Fabric uploads were rejected for "forge-config-api-port-fabric".
+FABRIC_SLUGS = {"fabric-api": "fabric-api", "forgeconfigapiport": "forge-config-api-port"}
+deps = sorted(FABRIC_SLUGS[m] for m in (fabric_meta or {}).get("depends", {}) if m in FABRIC_SLUGS)
 # CurseForge rejects an upload naming no environment ("You must select at least one version from
 # the environment group"). Both, because the mod is server-side but a single-player world is a
 # server too, and the jar is perfectly happy installed client-side.
@@ -92,12 +121,14 @@ if not client or not server:
 # The Java tag is READ OUT OF THE JAR, not hardcoded and not derived from the Minecraft version.
 #
 # It used to be a literal "Java 21", which was right for the 1.21.11 line and quietly wrong for
-# every 26.x jar - those compile against Java 25, and the file page told people 21 would do.
-# Nothing failed, because CurseForge accepts whatever tag it is handed. Fixed in Standards first;
-# this copy had the same bug and would have mislabelled every Factions 26.x file the same way.
+# every 26.x jar — those compile against Java 25, and the file page told people 21 would do. A
+# lookup table keyed on the Minecraft version would fix today's case and rot the next time a line
+# moves its toolchain, because nothing would fail: CurseForge accepts whatever tag it is handed.
 #
 # A class file's major version is 44 + the Java release, so the jar states its own requirement.
 # Taking the highest across our own classes gives the floor a runtime actually has to meet.
+# Namespaced to com/sablednah/ deliberately: a jarjar'd dependency compiled at a lower level
+# would drag the answer down, and one compiled higher is not our requirement to declare.
 def java_release_from(jar_path):
     best = 0
     with zipfile.ZipFile(jar_path) as zf:
@@ -106,46 +137,52 @@ def java_release_from(jar_path):
                 continue
             with zf.open(entry) as f:
                 head = f.read(8)
+            # cafebabe, minor (2 bytes), major (2 bytes)
             if len(head) >= 8 and head[:4] == b"\xca\xfe\xba\xbe":
                 best = max(best, int.from_bytes(head[6:8], "big"))
     return best - 44 if best else None
 
 release = java_release_from(os.environ["JAR"])
 if release is None:
-    print("!! No com/sablednah/ classes in the jar - is this the right file?", file=sys.stderr)
+    print("!! No com/sablednah/ classes in the jar — is this the right file?", file=sys.stderr)
     sys.exit(1)
 
 # Optional, unlike the environment: right after a new Java ships CurseForge may not list it yet,
-# and that must not block a release. Saying which one was missed matters - a silently absent tag
+# and that must not block a release. Saying which one was missed matters — a silently absent tag
 # is how the wrong one survived in the first place.
 java_name = f"Java {release}"
 java = by_name.get(java_name)
 
-ids = [mc] + ([loader] if loader else []) + [client, server] + ([java] if java else [])
+ids = [mc, loader, client, server] + ([java] if java else [])
 print(json.dumps(ids))
-print(f"   Minecraft {want} = {mc}"
-      + (f", NeoForge = {loader}" if loader else ", NeoForge = MISSING")
+print(loader_name)
+print(" ".join(deps))
+print(f"   Minecraft {want} = {mc}, {loader_name} = {loader}"
+      + (f", requires {', '.join(deps)}" if deps else "")
       + f", Client = {client}, Server = {server}"
       + (f", {java_name} = {java}" if java
          else f", {java_name} = not listed by CurseForge, omitted"),
       file=sys.stderr)
 PY
 )"
-GAME_VERSIONS="$IDS"
+GAME_VERSIONS="$(sed -n 1p <<<"$IDS")"
+LOADER_NAME="$(sed -n 2p <<<"$IDS")"
+LOADER_DEPS="$(sed -n 3p <<<"$IDS")"
 
-# "Factions ReForged 1.0.0 / MC 1.21.11" reads far better in the file list than the raw filename. The mod
-# version comes out of the filename, falling back to the whole basename if a jar is ever named
-# differently. The file itself keeps its original name either way.
+# "Factions ReForged 1.13.2 / NeoForge 1.21.11" reads far better in the file list than the raw filename, and
+# naming the loader matters now that 1.21.1 has two files. The mod version comes out of the
+# filename, falling back to the whole basename if a jar is ever named differently. The file itself
+# keeps its original name either way.
 MOD_VERSION="$(basename "$JAR" .jar | sed -n 's/^factions-\(.*\)+mc.*$/\1/p')"
 if [ -n "$MOD_VERSION" ]; then
-    DISPLAY_NAME="Factions ReForged $MOD_VERSION / MC $MC_VERSION"
+    DISPLAY_NAME="Factions ReForged $MOD_VERSION / $LOADER_NAME $MC_VERSION"
 else
     DISPLAY_NAME="$(basename "$JAR" .jar)"
 fi
 
 METADATA="$(CHANGELOG_FILE="$CHANGELOG_FILE" DISPLAY_NAME="$DISPLAY_NAME" \
     RELEASE_TYPE="$RELEASE_TYPE" GAME_VERSIONS="$GAME_VERSIONS" \
-    DEP="${CURSEFORGE_REQUIRED_DEPENDENCY:-}" python3 - <<'PY'
+    DEP="${CURSEFORGE_REQUIRED_DEPENDENCY:-}" LOADER_DEPS="$LOADER_DEPS" python3 - <<'PY'
 import json, os, pathlib
 path = os.environ["CHANGELOG_FILE"]
 changelog = pathlib.Path(path).read_text() if path and os.path.exists(path) else ""
@@ -158,9 +195,11 @@ meta = {
 }
 # Optional, because a wrong slug fails the whole upload and CurseForge 403s any attempt to look one
 # up from a script. Set CURSEFORGE_REQUIRED_DEPENDENCY to the dependency's project slug.
-dep = os.environ.get("DEP", "").strip()
-if dep:
-    meta["relations"] = {"projects": [{"slug": dep, "type": "requiredDependency"}]}
+# LOADER_DEPS are the Fabric jar's own (Fabric API, Forge Config API Port), read from the jar above.
+slugs = [d for d in os.environ.get("DEP", "").split() + os.environ.get("LOADER_DEPS", "").split() if d]
+if slugs:
+    meta["relations"] = {"projects": [{"slug": d, "type": "requiredDependency"}
+                                      for d in dict.fromkeys(slugs)]}
 print(json.dumps(meta))
 PY
 )"
