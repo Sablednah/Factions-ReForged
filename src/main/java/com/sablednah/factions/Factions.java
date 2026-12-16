@@ -2,10 +2,9 @@ package com.sablednah.factions;
 
 import com.mojang.logging.LogUtils;
 
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
+import net.fabricmc.api.ModInitializer;
+import net.neoforged.fml.config.ModConfig;
 import org.slf4j.Logger;
 
 /**
@@ -34,33 +33,39 @@ import org.slf4j.Logger;
  * into Standards' internals. A required dependency still crosses a jar boundary, so the seam is
  * genuinely exercised — but only while nothing here picks the lock.</p>
  */
-@Mod(Factions.MODID)
-public final class Factions {
+public final class Factions implements ModInitializer {
 
     public static final String MODID = "factions";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public Factions(IEventBus modEventBus, net.neoforged.fml.ModContainer container) {
+    /**
+     * FABRIC LINE: the common entrypoint, named in fabric.mod.json. It does what the NeoForge
+     * constructor does, with Fabric API's callbacks where NeoForge has buses.
+     *
+     * <p>⚠ <b>Fabric runs this BEFORE Standards' own entrypoint</b>, dependency or not: entrypoints
+     * go in mod order, and "factions" sorts first. So nothing here may expect Standards to have set
+     * itself up, and the server callbacks that must follow Standards' are registered in a later
+     * phase. See {@link FactionsEvents#AFTER_STANDARDS}.</p>
+     */
+    @Override
+    public void onInitialize() {
         // Which bytes, not just which release — see BuildInfo. The only record of what actually ran.
         LOGGER.info("Factions ReForged {}", BuildInfo.describe());
-        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON,
-                FactionsConfig.SPEC);
+        ConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.COMMON, FactionsConfig.SPEC);
 
-        modEventBus.addListener(FactionsNetwork::register);
+        FactionsNetwork.register();
 
-        modEventBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
-            // Before Standards writes messages.yml at ServerAboutToStartEvent, so these appear in
-            // the file on this very start rather than the next one.
-            FactionLang.contribute();
-            LOGGER.info("Factions ReForged: strings contributed to the Standards catalogue");
-            // After the strings, so a button's tooltip key exists by the time anything reads it.
-            FactionActions.registerAll();
-        }));
+        // Before Standards writes messages.yml when the server starts, so these appear in the file
+        // on this very start rather than the next one.
+        FactionLang.contribute();
+        LOGGER.info("Factions ReForged: strings contributed to the Standards catalogue");
+        // After the strings, so a button's tooltip key exists by the time anything reads it.
+        FactionActions.registerAll();
 
-        NeoForge.EVENT_BUS.register(FactionsEvents.class);
-        NeoForge.EVENT_BUS.register(FactionPermissions.class);
-        NeoForge.EVENT_BUS.register(FactionReputationLinks.class);
-        // Dormant unless -Pselftest; see FactionsSelfTest.
-        NeoForge.EVENT_BUS.register(FactionsSelfTest.class);
+        FactionsEvents.register();
+        FactionPermissions.register();
+        FactionReputationLinks.register();
+        // Dormant unless -Dstandards.selftest=true; see FactionsSelfTest.
+        FactionsSelfTest.register();
     }
 }

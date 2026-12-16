@@ -13,8 +13,6 @@ import com.sablednah.standards.neoforge.Lang;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
 /**
  * A faction that answers alliance offers by reputation rather than by anybody typing.
@@ -309,10 +307,16 @@ public final class FactionReputationLinks {
         reconcile(store, fresh, link.get(), FactionReputationLinks::liveRep);
     }
 
+    /** FABRIC LINE: what {@code NeoForge.EVENT_BUS.register} does with the methods below. */
+    static void register() {
+        ReputationEvent.EVENT.register(FactionReputationLinks::onReputation);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(
+                FactionsEvents.AFTER_STANDARDS, FactionReputationLinks::onServerStarted);
+    }
+
     /** Somebody's standing moved. Only a leader's matters, and only for their own faction. */
-    @SubscribeEvent
     static void onReputation(ReputationEvent event) {
-        MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        MinecraftServer server = com.sablednah.standards.platform.Platform.server();
         if (server == null) {
             return;
         }
@@ -337,12 +341,11 @@ public final class FactionReputationLinks {
      * Config is authoritative. A link added, removed or re-thresholded while the server was down
      * takes effect on start, rather than waiting for somebody's reputation to happen to move.
      */
-    @SubscribeEvent
-    static void onServerStarted(ServerStartedEvent event) {
+    static void onServerStarted(MinecraftServer server) {
         if (!Reputation.isAvailable() || links().isEmpty()) {
             return;
         }
-        FactionStore store = FactionStore.get(event.getServer());
+        FactionStore store = FactionStore.get(server);
         for (FactionStore.Faction f : store.all()) {
             FactionStore.Faction fresh = store.byId(f.id()).orElse(f);
             for (Applied a : reconcile(store, fresh, FactionReputationLinks::liveRep)) {

@@ -35,7 +35,7 @@ import net.minecraft.world.phys.Vec3;
  *
  * <p>Because {@code Gizmos} — vanilla's own line and rect primitives, the ones F3+G is drawn with —
  * throw unless a {@code GizmoCollector} is active on the thread, and vanilla installs one only
- * around debug rendering. NeoForge's {@code RegisterDebugRenderersEvent} puts us inside that
+ * around debug rendering. {@code DebugRendererMixin} (NeoForge has an event) puts us inside that
  * context. A mod-registered renderer is added <b>unconditionally</b> and its {@code emitGizmos}
  * runs every frame with no F3 gate, so the decision about whether to draw is entirely ours.</p>
  *
