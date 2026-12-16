@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.13.2 — unreleased
+## 1.13.2 — 2026-12-16
 
 Requires SableCraft Standards 1.13.4.
 
