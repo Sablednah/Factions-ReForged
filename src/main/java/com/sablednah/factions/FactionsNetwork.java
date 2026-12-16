@@ -1,35 +1,23 @@
 package com.sablednah.factions;
 
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 
 /**
- * Factions' optional client channel.
+ * Factions' optional client channel: two clientbound payloads.
  *
- * <p>Two clientbound payloads, and the same two guards Standards learned the hard way:</p>
- *
- * <ul>
- * <li>⚠ the registration is a <b>single chained expression</b>, because {@code optional()} returns
- *     a <em>clone</em> rather than mutating — assigning the registrar and calling {@code optional()}
- *     on it separately registers a REQUIRED channel, which compiles, reads correctly, and kicks
- *     every vanilla player at login with "Invalid player data";</li>
- * <li>every send goes through Standards' {@code Net.sendIfAble}, because {@code optional()} makes
- *     the handshake tolerant and does <b>not</b> make sends droppable.</li>
- * </ul>
+ * <p>FABRIC LINE: the payload <b>types</b>, registered on both sides from the common entrypoint.
+ * The receivers are the client entrypoint's, so no client class is named from code a dedicated
+ * server runs. There is no {@code optional()} as on NeoForge, because Fabric has no required
+ * channels: a vanilla client never declares these. Every send still goes through Standards'
+ * {@code Net.sendIfAble}, which asks first.</p>
  */
 public final class FactionsNetwork {
 
-    public static final String VERSION = "1";
-
-    public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar(VERSION).optional()
-                .playToClient(FactionPanelPayload.TYPE, FactionPanelPayload.CODEC,
-                        (payload, context) ->
-                                com.sablednah.factions.client.FactionPanelData.accept(payload))
-                // The claims around the player, for a client that can draw them as geometry. The
-                // particles stay for everybody else — see FactionBorders.sendGrid.
-                .playToClient(ClaimsNearbyPayload.TYPE, ClaimsNearbyPayload.CODEC,
-                        (payload, context) ->
-                                com.sablednah.factions.client.ClaimGrid.accept(payload));
+    public static void register() {
+        PayloadTypeRegistry.clientboundPlay().register(FactionPanelPayload.TYPE, FactionPanelPayload.CODEC);
+        // The claims around the player, for a client that can draw them as geometry. The
+        // particles stay for everybody else — see FactionBorders.sendGrid.
+        PayloadTypeRegistry.clientboundPlay().register(ClaimsNearbyPayload.TYPE, ClaimsNearbyPayload.CODEC);
     }
 
     private FactionsNetwork() {}
