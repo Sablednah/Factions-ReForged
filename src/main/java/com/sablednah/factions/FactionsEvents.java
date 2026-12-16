@@ -58,6 +58,7 @@ public final class FactionsEvents {
 
     @SubscribeEvent
     static void onTick(ServerTickEvent.Post event) {
+        FactionStandards.dropsSettled();
         FactionBorders.tick(event.getServer());
         FactionAutoClaim.tick(event.getServer());
         FactionPowerEvents.tick(event.getServer());
@@ -169,6 +170,22 @@ public final class FactionsEvents {
         // inside the block — which for a lever on a wall is where nobody can see it.
         refuse(player, level, event.getPos(),
                 event.getHitVec() != null ? event.getHitVec().getLocation() : null);
+    }
+
+    /** A bucket, which no block event covers. See {@link FactionProtection#bucketTrespass}. */
+    @SubscribeEvent
+    static void onRightClickItem(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
+            .RightClickItem event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        net.minecraft.core.BlockPos pos =
+                FactionProtection.bucketTrespass(player, level, event.getItemStack());
+        if (pos != null) {
+            event.setCanceled(true);
+            refuse(player, level, pos);
+        }
     }
 
     /**

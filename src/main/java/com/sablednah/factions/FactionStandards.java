@@ -618,6 +618,16 @@ public final class FactionStandards {
     }
 
     /**
+     * End of the tick: whatever a broken standard was going to drop, it has dropped.
+     *
+     * <p>A flag broken in creative drops nothing, and its entry would otherwise wait there to name
+     * the next banner broken in the same place.</p>
+     */
+    static void dropsSettled() {
+        JUST_TAKEN.clear();
+    }
+
+    /**
      * Rename a broken standard's drop.
      *
      * <p>Vanilla's banner loot table does <b>not</b> carry a block entity's custom name onto the
