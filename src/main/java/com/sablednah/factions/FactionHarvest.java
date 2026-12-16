@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,7 +49,7 @@ final class FactionHarvest {
 
     /** What may be picked: crops, nether wart, cocoa, sugar cane, cactus. A pack can add to it. */
     static final TagKey<Block> HARVESTABLE = TagKey.create(Registries.BLOCK,
-            Identifier.fromNamespaceAndPath("factions", "harvestable"));
+            ResourceLocation.fromNamespaceAndPath("factions", "harvestable"));
 
     private static final String GAME_MODE = "net.minecraft.server.level.ServerPlayerGameMode";
 

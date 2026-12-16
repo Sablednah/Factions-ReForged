@@ -282,7 +282,7 @@ public final class FactionPanel implements InventoryPanel {
     @Override
     public void renderOverlay(GuiGraphics graphics, Font font, int mouseX, int mouseY) {
         if (tooltip != null) {
-            graphics.setTooltipForNextFrame(font, Component.literal(tooltip), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.literal(tooltip), mouseX, mouseY);
         }
     }
 
@@ -426,7 +426,7 @@ public final class FactionPanel implements InventoryPanel {
     private static void prefill(String command) {
         Panels.close();
         Minecraft.getInstance().setScreen(
-                new net.minecraft.client.gui.screens.ChatScreen(command, false));
+                new net.minecraft.client.gui.screens.ChatScreen(command));
     }
 
     /** The Overview / Relations / Members chips. */

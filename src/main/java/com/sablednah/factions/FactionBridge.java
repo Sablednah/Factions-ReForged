@@ -169,7 +169,7 @@ public final class FactionBridge implements GroupProvider, ClaimProvider {
     // --- shared ---
 
     public static String dimensionOf(ServerLevel level) {
-        return level.dimension().identifier().toString();
+        return level.dimension().location().toString();
     }
 
     private FactionStore store() {

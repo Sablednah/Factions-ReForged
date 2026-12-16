@@ -14,7 +14,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.sablednah.factions.Factions;
 
@@ -54,10 +54,10 @@ public class FactionsJourneyMapClientPlugin implements IClientPlugin {
      * {@code jm.fullscreen.render()} every frame and closes the map to survive, presenting as "the
      * map crashes when I press J". CityWorld lost a playtest round to exactly that.
      */
-    private static final Identifier LAYER_ICON =
-            Identifier.fromNamespaceAndPath(Factions.MODID, "textures/gui/claims.png");
-    private static final Identifier CLAIM_ICON =
-            Identifier.fromNamespaceAndPath(Factions.MODID, "textures/gui/claim_mode.png");
+    private static final ResourceLocation LAYER_ICON =
+            ResourceLocation.fromNamespaceAndPath(Factions.MODID, "textures/gui/claims.png");
+    private static final ResourceLocation CLAIM_ICON =
+            ResourceLocation.fromNamespaceAndPath(Factions.MODID, "textures/gui/claim_mode.png");
 
     private BooleanOption showClaims;
 

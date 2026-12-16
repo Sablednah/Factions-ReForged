@@ -164,7 +164,7 @@ public final class FactionsApi {
         if (store.byId(factionId).isEmpty()) {
             return false;
         }
-        String dim = dimension.identifier().toString();
+        String dim = dimension.location().toString();
         Optional<String> owner = store.ownerOf(dim, chunkX, chunkZ);
         if (owner.isPresent()) {
             if (owner.get().equals(factionId)) {
@@ -202,7 +202,7 @@ public final class FactionsApi {
         if (store.byId(factionId).isEmpty()) {
             return false;
         }
-        String dim = dimension.identifier().toString();
+        String dim = dimension.location().toString();
         if (!store.ownerOf(dim, chunkX, chunkZ).map(factionId::equals).orElse(false)) {
             return false;
         }
@@ -227,7 +227,7 @@ public final class FactionsApi {
     /** Who holds this chunk, by id. Empty is wilderness. */
     public static Optional<String> ownerOf(MinecraftServer server, ResourceKey<Level> dimension,
             int chunkX, int chunkZ) {
-        return FactionStore.get(server).ownerOf(dimension.identifier().toString(), chunkX, chunkZ);
+        return FactionStore.get(server).ownerOf(dimension.location().toString(), chunkX, chunkZ);
     }
 
     /** A faction's display name. Empty if there is no such faction. */
@@ -288,7 +288,7 @@ public final class FactionsApi {
      */
     public static java.util.Map<String, java.util.List<net.minecraft.world.level.ChunkPos>> claimsIn(
             MinecraftServer server, ResourceKey<Level> dimension) {
-        return FactionStore.get(server).claimsByFaction(dimension.identifier().toString());
+        return FactionStore.get(server).claimsByFaction(dimension.location().toString());
     }
 
     /** Its tag, or empty for none (and for no such faction). */

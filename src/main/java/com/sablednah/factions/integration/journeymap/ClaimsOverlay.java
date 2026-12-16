@@ -141,7 +141,7 @@ final class ClaimsOverlay {
             return;
         }
         FactionStore store = FactionStore.get(viewer.level().getServer());
-        String dimension = FactionBridge.dimensionOf(viewer.level());
+        String dimension = FactionBridge.dimensionOf(viewer.serverLevel());
         String mine = store.of(viewer.getUUID()).map(FactionStore.Faction::id).orElse(null);
         java.util.Map<String, List<ChunkPos>> claimsHere =
                 byDimension.computeIfAbsent(dimension, store::claimsByFaction);

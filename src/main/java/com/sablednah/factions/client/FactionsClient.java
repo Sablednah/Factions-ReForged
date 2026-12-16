@@ -6,7 +6,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.client.event.RegisterDebugRenderersEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -52,11 +52,8 @@ public class FactionsClient {
 
         container.registerConfig(ModConfig.Type.CLIENT, FactionsClientConfig.SPEC);
 
-        modEventBus.addListener(FactionsClient::onRegisterDebugRenderers);
         modEventBus.addListener(FactionsClient::onRegisterKeys);
-        // After the client config has loaded, which the constructor is too early for.
-        modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) ->
-                e.enqueueWork(ShaderPackCompat::install));
+        NeoForge.EVENT_BUS.addListener(FactionsClient::onRenderLevel);
         NeoForge.EVENT_BUS.register(ClaimGrid.class);
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) ->
@@ -64,16 +61,21 @@ public class FactionsClient {
         NeoForge.EVENT_BUS.addListener(FactionsClient::onClientTick);
     }
 
+    private static ClaimBorderRenderer borders;
+
     /**
-     * ⚠ Registered as a DEBUG renderer, which is not what it sounds like.
+     * The border, after everything translucent so it shows through water rather than under it.
      *
-     * <p>It is the only way into a {@code GizmoCollector} — vanilla's line and rect primitives
-     * throw without one — and a mod-registered renderer is added unconditionally and ticked every
-     * frame with no F3 gate. See {@link ClaimBorderRenderer} for why borrowing vanilla's own
-     * primitives matters on the one surface in this mod that draws in the world.</p>
+     * <p>The newer lines reach vanilla's debug gizmos instead; see {@link ClaimBorderRenderer}.</p>
      */
-    private static void onRegisterDebugRenderers(RegisterDebugRenderersEvent event) {
-        event.register(ClaimBorderRenderer::new);
+    private static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            return;
+        }
+        if (borders == null) {
+            borders = new ClaimBorderRenderer(net.minecraft.client.Minecraft.getInstance());
+        }
+        borders.render(event.getPoseStack().last(), event.getCamera().getPosition());
     }
 
     /**
@@ -103,9 +105,9 @@ public class FactionsClient {
     private static final net.minecraft.client.KeyMapping BORDER_KEY =
             new net.minecraft.client.KeyMapping("key.factions.border",
                     com.mojang.blaze3d.platform.InputConstants.KEY_APOSTROPHE,
-                    new net.minecraft.client.KeyMapping.Category(
-                            net.minecraft.resources.Identifier.fromNamespaceAndPath(
-                                    Factions.MODID, "main")));
+                    // 1.21.1 names a category by its translation key, spelled as 1.21.11 derives
+                    // it from an id so the lang file is the same on every line.
+                    "key.category." + Factions.MODID + ".main");
 
     private static void onClientTick(ClientTickEvent.Post event) {
         while (BORDER_KEY.consumeClick()) {

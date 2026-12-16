@@ -269,7 +269,7 @@ public final class FactionsEvents {
 
     private static boolean isTnt(net.minecraft.world.entity.Entity source) {
         return source instanceof net.minecraft.world.entity.item.PrimedTnt
-                || source instanceof net.minecraft.world.entity.vehicle.minecart.MinecartTNT;
+                || source instanceof net.minecraft.world.entity.vehicle.MinecartTNT;
     }
 
     /**
@@ -323,8 +323,9 @@ public final class FactionsEvents {
                 ? at
                 : net.minecraft.world.phys.Vec3.atCenterOf(pos);
         level.sendParticles(player,
-                new net.minecraft.core.particles.DustParticleOptions(DENIED, 1.0F),
-                true, false, where.x, where.y, where.z, 8, 0.15D, 0.15D, 0.15D, 0.0D);
+                new net.minecraft.core.particles.DustParticleOptions(
+                        net.minecraft.world.phys.Vec3.fromRGB24(DENIED).toVector3f(), 1.0F),
+                true, where.x, where.y, where.z, 8, 0.15D, 0.15D, 0.15D, 0.0D);
         // To this player only — a sound played into the level would tell the landowner's
         // neighbours that somebody is rattling their door, which is a different feature.
         //

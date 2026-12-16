@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -178,18 +178,18 @@ public final class FactionBorders {
         if (wanted == null || wanted.isBlank()) {
             return false;
         }
-        Identifier id = Identifier.tryParse(wanted);
+        ResourceLocation id = ResourceLocation.tryParse(wanted);
         if (id == null) {
             return false;
         }
         return heldIs(player, id);
     }
 
-    private static boolean heldIs(ServerPlayer player, Identifier id) {
+    private static boolean heldIs(ServerPlayer player, ResourceLocation id) {
         return matches(player.getMainHandItem(), id) || matches(player.getOffhandItem(), id);
     }
 
-    private static boolean matches(net.minecraft.world.item.ItemStack stack, Identifier id) {
+    private static boolean matches(net.minecraft.world.item.ItemStack stack, ResourceLocation id) {
         return !stack.isEmpty()
                 && net.minecraft.core.registries.BuiltInRegistries.ITEM
                         .getKey(stack.getItem()).equals(id);
@@ -431,9 +431,9 @@ public final class FactionBorders {
     private static void line(ServerPlayer player, ServerLevel level,
             int startX, int startZ, int stepX, int stepZ, double y,
             int colour, int neighbourColour) {
-        DustParticleOptions dust = new DustParticleOptions(colour, 1.0F);
+        DustParticleOptions dust = dust(colour);
         DustParticleOptions other = neighbourColour < 0 ? null
-                : new DustParticleOptions(neighbourColour, 1.0F);
+                : dust(neighbourColour);
         boolean follow = FactionsConfig.BORDER_FOLLOW_GROUND.get();
         // Which colour starts the run, flipped every pulse so a shared border shimmers between the
         // two rather than freezing into a fixed pattern that reads as one dashed line.
@@ -449,14 +449,19 @@ public final class FactionBorders {
             double z = startZ + stepZ * i;
             double base = follow ? groundAt(level, x, z, y) : y;
             DustParticleOptions here = other != null && ((i + phase) & 1) == 1 ? other : dust;
-            level.sendParticles(player, here, true, false, x, base, z,
+            level.sendParticles(player, here, true, x, base, z,
                     1, 0.0D, 0.0D, 0.0D, 0.0D);
             // The wall, at half the density — it only has to say "wall".
             if (i % 2 == 0) {
-                level.sendParticles(player, here, true, false, x, base + 2.0D, z,
+                level.sendParticles(player, here, true, x, base + 2.0D, z,
                         1, 0.0D, 0.0D, 0.0D, 0.0D);
             }
         }
+    }
+
+    private static DustParticleOptions dust(int rgb) {
+        return new DustParticleOptions(
+                net.minecraft.world.phys.Vec3.fromRGB24(rgb).toVector3f(), 1.0F);
     }
 
     /**
@@ -483,7 +488,7 @@ public final class FactionBorders {
     private static double groundAt(ServerLevel level, double x, double z, double fallback) {
         int bx = net.minecraft.util.Mth.floor(x);
         int bz = net.minecraft.util.Mth.floor(z);
-        if (!level.hasChunkAt(new net.minecraft.core.BlockPos(bx, level.getMinY(), bz))) {
+        if (!level.hasChunkAt(new net.minecraft.core.BlockPos(bx, level.getMinBuildHeight(), bz))) {
             return fallback;
         }
         double surface = level.getHeight(

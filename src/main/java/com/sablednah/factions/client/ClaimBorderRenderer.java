@@ -5,16 +5,14 @@ import java.util.List;
 
 import com.sablednah.factions.ClaimOutline;
 import com.sablednah.factions.ClaimsNearbyPayload;
+import com.sablednah.factions.client.compat.GizmoStyle;
+import com.sablednah.factions.client.compat.Gizmos;
+
+import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.client.renderer.debug.DebugRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gizmos.GizmoStyle;
-import net.minecraft.gizmos.Gizmos;
-import net.minecraft.util.ARGB;
-import net.minecraft.util.debug.DebugValueAccess;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -31,20 +29,15 @@ import net.minecraft.world.phys.Vec3;
  * it is the reason this is allowed to exist alongside decision 2 of Standards' {@code CLAUDE.md}.
  * The moment this can say something {@code /f map} cannot, the rule is broken.</p>
  *
- * <h2>Why a debug renderer rather than a render-stage event</h2>
+ * <h2>This line draws it itself</h2>
  *
- * <p>Because {@code Gizmos} — vanilla's own line and rect primitives, the ones F3+G is drawn with —
- * throw unless a {@code GizmoCollector} is active on the thread, and vanilla installs one only
- * around debug rendering. NeoForge's {@code RegisterDebugRenderersEvent} puts us inside that
- * context. A mod-registered renderer is added <b>unconditionally</b> and its {@code emitGizmos}
- * runs every frame with no F3 gate, so the decision about whether to draw is entirely ours.</p>
- *
- * <p>The alternative was hand-rolled vertex buffers against a render pipeline that has changed
- * shape in every recent version. This is the one surface in either mod that renders in the world,
- * so it is also the most version-fragile thing here — borrowing vanilla's own primitives is what
- * keeps it small enough to port.</p>
+ * <p>From 1.21.11 this is vanilla's {@code Gizmos}, the primitives F3+G is drawn with, reached
+ * through a debug renderer. They do not exist here, so {@link Gizmos} in {@code compat} is a small
+ * stand-in taking the same calls, and the loader's world-render event is the way in. Everything
+ * below the entry point is the same code as on the newer lines, which is what keeps the two
+ * surfaces from drifting.</p>
  */
-public final class ClaimBorderRenderer implements DebugRenderer.SimpleDebugRenderer {
+public final class ClaimBorderRenderer {
 
     /** How far up the wall stands from the ground. A full-height curtain is unreadable. */
     private static final double WALL_HEIGHT = 5.0D;
@@ -134,9 +127,8 @@ public final class ClaimBorderRenderer implements DebugRenderer.SimpleDebugRende
         this.minecraft = minecraft;
     }
 
-    @Override
-    public void emitGizmos(double camX, double camY, double camZ, DebugValueAccess access,
-            Frustum frustum, float partial) {
+    /** Draw the border for this frame, from the pose the level is being drawn with. */
+    public void render(PoseStack.Pose pose, Vec3 camera) {
         ClaimsNearbyPayload claims = ClaimGrid.current();
         if (claims == null || minecraft.level == null) {
             return;
@@ -145,8 +137,10 @@ public final class ClaimBorderRenderer implements DebugRenderer.SimpleDebugRende
         if (held.isEmpty()) {
             return;
         }
+        Gizmos.begin(pose, camera);
         walls(claims, held, minecraft.level);
         floor(claims, minecraft.level);
+        Gizmos.end();
     }
 
     /**
@@ -353,7 +347,7 @@ public final class ClaimBorderRenderer implements DebugRenderer.SimpleDebugRende
     }
 
     private static int argb(int rgb, int alpha) {
-        return ARGB.color(alpha, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+        return (alpha << 24) | (rgb & 0xFFFFFF);
     }
 
     /** The same four colours the particles use, so the two surfaces cannot drift apart. */

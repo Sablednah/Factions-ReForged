@@ -13,7 +13,7 @@ import journeymap.api.v2.server.IServerAPI;
 import journeymap.api.v2.server.IServerPlugin;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -293,7 +293,7 @@ public class FactionsJourneyMapPlugin implements IServerPlugin {
      * level — a nether flag would silently never be pinned.</p>
      */
     private static ResourceKey<Level> levelKey(String dimension) {
-        Identifier id = Identifier.tryParse(dimension);
+        ResourceLocation id = ResourceLocation.tryParse(dimension);
         return id == null ? null : ResourceKey.create(Registries.DIMENSION, id);
     }
 

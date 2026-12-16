@@ -350,9 +350,15 @@ public final class FactionsSelfTest {
             for (net.minecraft.world.level.material.MapColor.Brightness b
                     : net.minecraft.world.level.material.MapColor.Brightness.values()) {
                 check("the palette round-trips " + c.id + "/" + b.id,
-                        FactionMap.nearest(c.calculateARGBColor(b)) == c.getPackedId(b));
+                        FactionMap.nearest(FactionMap.argb(c, b)) == c.getPackedId(b));
             }
         }
+        // Round-tripping alone cannot catch this: swap red and blue in both directions and every
+        // entry still comes back as itself. This line's MapColor packs them the other way round.
+        check("a red map colour is red, not blue", FactionMap.argb(
+                net.minecraft.world.level.material.MapColor.FIRE,
+                net.minecraft.world.level.material.MapColor.Brightness.HIGH) == 0xFFFF0000);
+
         // NONE renders as a hole. It must never be the answer to anything.
         for (int rgb : new int[] {black, white, 0xFF7F7F7F, 0xFF204080, 0xFF80FF20}) {
             check("the snap never answers NONE for " + Integer.toHexString(rgb),
@@ -691,7 +697,7 @@ public final class FactionsSelfTest {
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         String name = "Selftest Npc " + java.util.UUID.randomUUID().toString().substring(0, 4);
         var dim = net.minecraft.world.level.Level.OVERWORLD;
-        String dimKey = dim.identifier().toString();
+        String dimKey = dim.location().toString();
         // Far out, where nobody's test world has land.
         int cx = 1_800_000, cz = 1_800_001;
         java.util.Optional<String> first = com.sablednah.factions.api.FactionsApi.ensureFaction(

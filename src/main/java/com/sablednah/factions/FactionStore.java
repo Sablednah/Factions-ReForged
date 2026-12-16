@@ -246,8 +246,8 @@ public final class FactionStore extends net.minecraft.world.level.saveddata.Save
     private static final Codec<FactionStore> CODEC =
             Snapshot.CODEC.xmap(FactionStore::new, FactionStore::snapshot);
 
-    public static final net.minecraft.world.level.saveddata.SavedDataType<FactionStore> TYPE =
-            new net.minecraft.world.level.saveddata.SavedDataType<>(
+    public static final com.sablednah.standards.neoforge.compat.SavedDataType<FactionStore> TYPE =
+            new com.sablednah.standards.neoforge.compat.SavedDataType<>(
                     "factions", FactionStore::new, CODEC, null);
 
     private final Map<String, Faction> factions = new LinkedHashMap<>();
@@ -275,6 +275,13 @@ public final class FactionStore extends net.minecraft.world.level.saveddata.Save
     private final Map<String, String> claims = new LinkedHashMap<>();
 
     private FactionStore() {}
+
+    /** 1.21.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    @Override
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag,
+            net.minecraft.core.HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
 
     /** faction id → what it is holding. Absent means zero; no row is written for an empty bank. */
     private final Map<String, Double> banks = new LinkedHashMap<>();
@@ -329,7 +336,7 @@ public final class FactionStore extends net.minecraft.world.level.saveddata.Save
     }
 
     public static FactionStore get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     public static String key(String dimension, int x, int z) {

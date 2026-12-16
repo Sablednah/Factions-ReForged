@@ -442,7 +442,7 @@ public final class FactionStandards {
         if (data == null || !data.contains(MARKER)) {
             return Optional.empty();
         }
-        return data.copyTag().getString(MARKER);
+        return Optional.of(data.copyTag().getString(MARKER));
     }
 
     /**
@@ -535,7 +535,7 @@ public final class FactionStandards {
      * cover is a flag nobody can take, and the cover would be one block thick.</p>
      */
     public static boolean seesSky(ServerLevel level, BlockPos pos) {
-        for (int y = pos.getY() + 1; y < level.getMaxY(); y++) {
+        for (int y = pos.getY() + 1; y < level.getMaxBuildHeight() - 1; y++) {
             BlockPos above = new BlockPos(pos.getX(), y, pos.getZ());
             if (!level.getBlockState(above).isAir()) {
                 return false;
@@ -676,9 +676,8 @@ public final class FactionStandards {
         // Fireproof, because a captured flag should be lost to somebody taking it off you rather
         // than to the lava you happened to fight over. The return journey is meant to be the
         // dangerous part of a raid; losing the prize to terrain is not danger, it is a shrug.
-        copy.set(net.minecraft.core.component.DataComponents.DAMAGE_RESISTANT,
-                new net.minecraft.world.item.component.DamageResistant(
-                        net.minecraft.tags.DamageTypeTags.IS_FIRE));
+        copy.set(net.minecraft.core.component.DataComponents.FIRE_RESISTANT,
+                net.minecraft.util.Unit.INSTANCE);
         return copy;
     }
 

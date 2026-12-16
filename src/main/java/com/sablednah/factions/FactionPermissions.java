@@ -52,7 +52,7 @@ public final class FactionPermissions {
                 Factions.MODID, path, PermissionTypes.BOOLEAN,
                 (player, uuid, context) -> opsByDefault
                         && player != null
-                        && Commands.LEVEL_GAMEMASTERS.check(player.permissions()));
+                        && player.hasPermissions(Commands.LEVEL_GAMEMASTERS));
         NODES.add(created);
         return created;
     }
@@ -78,7 +78,7 @@ public final class FactionPermissions {
             PermissionNode<Boolean> node) {
         return source -> source.getEntity() instanceof ServerPlayer player
                 ? has(player, node)
-                : Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+                : source.hasPermission(Commands.LEVEL_GAMEMASTERS);
     }
 
     private FactionPermissions() {}

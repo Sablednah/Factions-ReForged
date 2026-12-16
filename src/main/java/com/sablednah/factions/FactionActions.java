@@ -1,6 +1,6 @@
 package com.sablednah.factions;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import com.sablednah.standards.api.actions.Action;
@@ -45,7 +45,7 @@ public final class FactionActions {
         // "Action panel" on every button in the row. Name the tail for what the button says. The
         // Lang text below still feeds `/actions`, which runs server-side.
         Actions.register(new Action("factions:home", 60,
-                Identifier.withDefaultNamespace("orange_bed"), "msg.factions.action.faction_home",
+                ResourceLocation.withDefaultNamespace("orange_bed"), "msg.factions.action.faction_home",
                 "f home",
                 // Only with a home set: /f home on a faction that has none is a refusal, and a
                 // button that can only refuse is worse than no button.
@@ -53,14 +53,14 @@ public final class FactionActions {
                         .of(p.getUUID()).map(f -> f.home().isPresent()).orElse(false)));
 
         Actions.register(new Action("factions:claim", 59,
-                Identifier.withDefaultNamespace("oak_fence"), "msg.factions.action.claim_chunk",
+                ResourceLocation.withDefaultNamespace("oak_fence"), "msg.factions.action.claim_chunk",
                 "f claim",
                 FactionActions::inFaction));
 
         // A state, not an act — so the bar lights it while it is on, which is the whole reason
         // autoclaim is worth a button rather than a command you have to remember you left running.
         Actions.register(new Action("factions:autoclaim", 58,
-                Identifier.withDefaultNamespace("lead"), "msg.factions.action.autoclaim",
+                ResourceLocation.withDefaultNamespace("lead"), "msg.factions.action.autoclaim",
                 "f autoclaim",
                 FactionActions::inFaction,
                 FactionAutoClaim::isOn));
@@ -75,12 +75,12 @@ public final class FactionActions {
         // because the only button left was the map. See the fourth bug family in Standards'
         // CLAUDE.md, and `/actions all`, which exists because of that day.
         Actions.register(new Action("factions:panel", 61,
-                Identifier.withDefaultNamespace("writable_book"), "msg.factions.action.faction_panel",
+                ResourceLocation.withDefaultNamespace("writable_book"), "msg.factions.action.faction_panel",
                 "f panel",
                 p -> true));
 
         Actions.register(new Action("factions:map", 57,
-                Identifier.withDefaultNamespace("filled_map"), "msg.factions.action.faction_map",
+                ResourceLocation.withDefaultNamespace("filled_map"), "msg.factions.action.faction_map",
                 "f map",
                 p -> true));
 

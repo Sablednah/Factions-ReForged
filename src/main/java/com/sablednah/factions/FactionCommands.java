@@ -166,7 +166,7 @@ public final class FactionCommands {
                         .then(Commands.argument("message", StringArgumentType.greedyString())
                                 .executes(ctx -> chatOnce(ctx, FactionChat.Channel.ALLY))))
                 .then(Commands.literal("chatspy")
-                        .requires(src -> Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(src))
+                        .requires(src -> src.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .executes(FactionCommands::chatspy))
                 // on / off / toggle, like every switch in Standards — a bare '/f bypass' flips it
                 // for a human, and the explicit forms exist so a command block, a datapack or a
@@ -247,7 +247,7 @@ public final class FactionCommands {
             return Commands.literal("fixture").requires(src -> false);
         }
         return Commands.literal("fixture")
-                .requires(src -> Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(src))
+                .requires(src -> src.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("seed")
                         .executes(ctx -> seedFixtures(ctx, 4))
                         .then(Commands.argument("chunksEach",
@@ -717,7 +717,7 @@ public final class FactionCommands {
         if (f.isEmpty()) {
             return 0;
         }
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         String dim = FactionBridge.dimensionOf(level);
         FactionStore store = store(ctx);
 
@@ -854,7 +854,7 @@ public final class FactionCommands {
         if (f.isEmpty()) {
             return 0;
         }
-        String dim = FactionBridge.dimensionOf(player.level());
+        String dim = FactionBridge.dimensionOf(player.serverLevel());
         Optional<String> owner = store(ctx).ownerOf(dim, chunk.x, chunk.z);
         if (owner.isEmpty() || !owner.get().equals(f.get().id())) {
             Feedback.chat(player, Lang.get("msg.factions.not_yours"));
@@ -903,7 +903,7 @@ public final class FactionCommands {
         if (f.isEmpty()) {
             return 0;
         }
-        String dim = FactionBridge.dimensionOf(player.level());
+        String dim = FactionBridge.dimensionOf(player.serverLevel());
         ChunkPos chunk = new ChunkPos(player.blockPosition());
         Optional<String> owner = store(ctx).ownerOf(dim, chunk.x, chunk.z);
         if (owner.isEmpty() || !owner.get().equals(f.get().id())) {
@@ -1403,7 +1403,7 @@ public final class FactionCommands {
     private static int map(CommandContext<CommandSourceStack> ctx, boolean asItem, int zoom,
             boolean terrain) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         if (!asItem) {
             for (String row : FactionMap.ascii(player, level, 4)) {
                 Feedback.chat(player, row);
@@ -1446,7 +1446,7 @@ public final class FactionCommands {
         if (f.isEmpty()) {
             return 0;
         }
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         FactionStore store = store(ctx);
 
         Optional<net.minecraft.core.BlockPos> looking =

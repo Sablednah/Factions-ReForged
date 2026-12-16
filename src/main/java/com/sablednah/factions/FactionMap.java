@@ -233,14 +233,14 @@ public final class FactionMap {
                 MapColor.Brightness shade = slope > 0.6D ? MapColor.Brightness.HIGH
                         : slope < -0.6D ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL;
 
-                int rgb = ground[i].calculateARGBColor(shade);
+                int rgb = argb(ground[i], shade);
                 if (tint != null) {
-                    rgb = mix(rgb, tint.calculateARGBColor(MapColor.Brightness.HIGH), TINT);
+                    rgb = mix(rgb, argb(tint, MapColor.Brightness.HIGH), TINT);
                     // The border still wants to be a line. Brightening the whole edge pixel would
                     // fight the relief shading, so the edge is drawn as MORE tint rather than more
                     // light — which survives whatever the ground underneath is doing.
                     if (onBorder(store, dim, wx, wz, blocks, owner.get())) {
-                        rgb = mix(rgb, tint.calculateARGBColor(MapColor.Brightness.HIGH), 55);
+                        rgb = mix(rgb, argb(tint, MapColor.Brightness.HIGH), 55);
                     }
                 }
                 data.setColor(px, pz, nearest(rgb));
@@ -287,6 +287,18 @@ public final class FactionMap {
                 || (bottom && !store.ownerOf(dim, cx, cz + 1).map(owner::equals).orElse(false));
     }
 
+    /**
+     * 1.21.11's {@code calculateARGBColor}.
+     *
+     * <p>⚠ This line's {@code calculateRGBColor} is not it under another name: despite the name it
+     * packs the bytes <b>blue first</b>. Using it directly compiles and draws a map whose rivers
+     * are orange.</p>
+     */
+    static int argb(MapColor colour, MapColor.Brightness brightness) {
+        int abgr = colour.calculateRGBColor(brightness);
+        return (abgr & 0xFF00FF00) | ((abgr & 0xFF) << 16) | ((abgr >> 16) & 0xFF);
+    }
+
     /** Mix two ARGB colours, {@code percent} of the second. */
     static int mix(int base, int over, int percent) {
         int r = (((base >> 16) & 0xFF) * (100 - percent) + ((over >> 16) & 0xFF) * percent) / 100;
@@ -315,7 +327,7 @@ public final class FactionMap {
                 continue;
             }
             for (MapColor.Brightness b : MapColor.Brightness.values()) {
-                int c = candidate.calculateARGBColor(b);
+                int c = argb(candidate, b);
                 int dr = ((c >> 16) & 0xFF) - wantR;
                 int dg = ((c >> 8) & 0xFF) - wantG;
                 int db = (c & 0xFF) - wantB;

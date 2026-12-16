@@ -6,7 +6,7 @@ import java.util.List;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Everything the faction panel draws, in one message.
@@ -58,7 +58,7 @@ public record FactionPanelPayload(
     }
 
     public static final Type<FactionPanelPayload> TYPE =
-            new Type<>(Identifier.fromNamespaceAndPath(Factions.MODID, "panel"));
+            new Type<>(ResourceLocation.fromNamespaceAndPath(Factions.MODID, "panel"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, FactionPanelPayload> CODEC =
             StreamCodec.of(FactionPanelPayload::encode, FactionPanelPayload::decode);

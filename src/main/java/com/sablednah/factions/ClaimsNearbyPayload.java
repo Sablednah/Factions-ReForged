@@ -6,7 +6,7 @@ import java.util.List;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The claims around one player, so a modded client can draw them as geometry instead of particles.
@@ -45,7 +45,7 @@ public record ClaimsNearbyPayload(int centreX, int centreZ, int radius, byte[] r
     public static final byte OTHER = 4;
 
     public static final Type<ClaimsNearbyPayload> TYPE =
-            new Type<>(Identifier.fromNamespaceAndPath(Factions.MODID, "claims_nearby"));
+            new Type<>(ResourceLocation.fromNamespaceAndPath(Factions.MODID, "claims_nearby"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ClaimsNearbyPayload> CODEC =
             StreamCodec.of(ClaimsNearbyPayload::encode, ClaimsNearbyPayload::decode);

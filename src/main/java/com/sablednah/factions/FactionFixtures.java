@@ -87,7 +87,7 @@ public final class FactionFixtures {
      * @return a line per faction, describing what it became
      */
     public static List<String> seed(ServerPlayer player, int chunksEach) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         MinecraftServer server = level.getServer();
         FactionStore store = FactionStore.get(server);
         StandardsData names = StandardsData.get(server);
@@ -154,7 +154,7 @@ public final class FactionFixtures {
      * way a fixture is worth having.</p>
      */
     public static List<String> standards(ServerPlayer player) {
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         MinecraftServer server = level.getServer();
         FactionStore store = FactionStore.get(server);
         String dim = FactionBridge.dimensionOf(level);
@@ -181,7 +181,7 @@ public final class FactionFixtures {
             level.getChunk(chunk.x, chunk.z);
             BlockPos ground = level.getHeightmapPos(
                     net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                    chunk.getMiddleBlockPosition(level.getMinY()));
+                    chunk.getMiddleBlockPosition(level.getMinBuildHeight()));
             level.setBlockAndUpdate(ground, seed.banner().defaultBlockState());
             if (!FactionStandards.designate(player, level, ground, f.get())) {
                 report.add(seed.faction() + ": refused at " + ground.toShortString());
