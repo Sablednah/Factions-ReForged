@@ -9,13 +9,13 @@ import com.sablednah.standards.neoforge.Lang;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.event.TickEvent;
 
 /** Where Factions attaches to the game. */
 public final class FactionsEvents {
@@ -41,7 +41,11 @@ public final class FactionsEvents {
     }
 
     @SubscribeEvent
-    static void onTick(ServerTickEvent.Post event) {
+    static void onTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        FactionStandards.dropsSettled();
         FactionBorders.tick(event.getServer());
         FactionAutoClaim.tick(event.getServer());
         FactionPowerEvents.tick(event.getServer());
@@ -70,7 +74,7 @@ public final class FactionsEvents {
      * online to defend it — a defeat nobody was there for.</p>
      */
     @SubscribeEvent
-    static void onRaidsStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+    static void onRaidsStopping(net.minecraftforge.event.server.ServerStoppingEvent event) {
         FactionRaidEvents.forgetAll();
     }
 
@@ -138,7 +142,7 @@ public final class FactionsEvents {
      * "interaction" by any reading a landowner cares about.</p>
      */
     @SubscribeEvent
-    static void onRightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
+    static void onRightClickBlock(net.minecraftforge.event.entity.player.PlayerInteractEvent
             .RightClickBlock event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
                 || !(event.getLevel() instanceof ServerLevel level)) {
@@ -163,20 +167,20 @@ public final class FactionsEvents {
      * of diamond is a chest that forgot to be one.</p>
      */
     @SubscribeEvent
-    static void onEntityInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
+    static void onEntityInteract(net.minecraftforge.event.entity.player.PlayerInteractEvent
             .EntityInteract event) {
         guardEntity(event, event.getTarget());
     }
 
     @SubscribeEvent
-    static void onEntityInteractSpecific(net.neoforged.neoforge.event.entity.player
+    static void onEntityInteractSpecific(net.minecraftforge.event.entity.player
             .PlayerInteractEvent.EntityInteractSpecific event) {
         guardEntity(event, event.getTarget());
     }
 
     /** Breaking a frame is a left-click, so it arrives as an attack rather than an interaction. */
     @SubscribeEvent
-    static void onAttackEntity(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
+    static void onAttackEntity(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)
                 || !(player.level() instanceof ServerLevel level)) {
             return;
@@ -198,11 +202,10 @@ public final class FactionsEvents {
         refuse(player, level, target.blockPosition(), target.getBoundingBox().getCenter());
     }
 
-    private static void guardEntity(net.neoforged.bus.api.ICancellableEvent event,
+    private static void guardEntity(net.minecraftforge.event.entity.player.PlayerInteractEvent event,
             net.minecraft.world.entity.Entity target) {
-        if (!(event instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent e)
-                || !(e.getEntity() instanceof ServerPlayer player)
-                || !(e.getLevel() instanceof ServerLevel level)) {
+        if (!(event.getEntity() instanceof ServerPlayer player)
+                || !(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         // Animals are left alone: a claim is not a reason a wandering cow cannot be fed, and
@@ -253,7 +256,7 @@ public final class FactionsEvents {
      * day of the first wall going up.</p>
      */
     @SubscribeEvent
-    static void onExplosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate event) {
+    static void onExplosion(net.minecraftforge.event.level.ExplosionEvent.Detonate event) {
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
@@ -368,7 +371,7 @@ public final class FactionsEvents {
      * whether an arrow was involved.</p>
      */
     @SubscribeEvent
-    static void onPlayerDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+    static void onPlayerDeath(net.minecraftforge.event.entity.living.LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             FactionPowerEvents.onDeath(player, event.getSource());
         }
@@ -377,21 +380,28 @@ public final class FactionsEvents {
     /** A mob dropping experience restores power to whoever killed it. */
     @SubscribeEvent
     static void onExperienceDrop(
-            net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent event) {
+            net.minecraftforge.event.entity.living.LivingExperienceDropEvent event) {
         if (event.getAttackingPlayer() instanceof ServerPlayer killer) {
             FactionPowerEvents.onExperience(killer, event.getOriginalExperience());
         }
     }
 
     /**
-     * Name a taken standard's drop.
+     * Name a taken standard's drop, as it enters the world.
      *
      * <p>Vanilla's banner loot table does not copy a block entity's custom name onto the item, so
-     * naming the block when it was designated is not enough — the drop has to be named again here,
+     * naming the block when it was designated is not enough: the drop has to be named again here,
      * where the item finally exists.</p>
+     *
+     * <p>The newer lines do this from NeoForge's {@code BlockDropsEvent}, which Forge 1.20.1 does
+     * not have. An item entering the world at the exact block a standard has just been broken from
+     * is the same moment; {@link FactionStandards#nameDrop} keeps it to that one tick.</p>
      */
     @SubscribeEvent
-    static void onBlockDrops(net.neoforged.neoforge.event.level.BlockDropsEvent event) {
-        FactionStandards.renameDrops(event.getPos(), event.getDrops());
+    static void onItemJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && !event.loadedFromDisk()
+                && event.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item) {
+            FactionStandards.nameDrop(item);
+        }
     }
 }

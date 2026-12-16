@@ -1,6 +1,6 @@
 package com.sablednah.factions.client;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 /**
  * The two numbers only the person at the keyboard can answer.
@@ -22,16 +22,16 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public final class FactionsClientConfig {
 
-    public static final ModConfigSpec SPEC;
+    public static final ForgeConfigSpec SPEC;
 
     /** How far to ask the server to send claims for, in chunks. Bounded by the server's ceiling. */
-    public static final ModConfigSpec.IntValue BORDER_RADIUS;
+    public static final ForgeConfigSpec.IntValue BORDER_RADIUS;
 
     /** How far the tinted ground reaches. Much smaller, deliberately: it is 256 quads a chunk. */
-    public static final ModConfigSpec.IntValue FLOOR_RADIUS;
+    public static final ForgeConfigSpec.IntValue FLOOR_RADIUS;
 
     static {
-        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
+        ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
         b.comment("How much of the faction border this machine draws.").push("borders");
         BORDER_RADIUS = b
                 .comment("How many chunks each way to draw walls for. The server has the final",

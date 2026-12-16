@@ -1,7 +1,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.moddev'
+    id 'net.neoforged.moddev.legacyforge'
 }
 
 repositories {
@@ -33,10 +33,10 @@ version = "${factions_mod_version}+mc${minecraft_version}"
 group = factions_mod_group_id
 base.archivesName = factions_mod_id
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
-neoForge {
-    version = project.neo_version
+legacyForge {
+    version = project.forge_version
 
     // No runs of its own. The dev server lives in the Standards project and loads both mods —
     // testing a faction against the mod it depends on is the only test worth running, and a
@@ -77,7 +77,7 @@ dependencies {
     // never missed. That is what makes this a true soft dependency rather than a declared one.
     //
     // Verify it stayed out: `unzip -l <jar> | grep journeymap/api` must come back empty.
-    compileOnly "info.journeymap:journeymap-api-neoforge:${journeymap_api_version}"
+    modCompileOnly "info.journeymap:journeymap-api-forge:${journeymap_api_version}"
 }
 
 // The build stamp — same four values and the same field names as Standards and LegendQuest, so one
@@ -123,8 +123,7 @@ var generateModMetadata = tasks.register("generateFactionsModMetadata", ProcessR
     var replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
-            neo_version            : neo_version,
-            neo_version_min        : (project.findProperty('neo_version_min') ?: neo_version),
+            forge_version_min      : forge_version_min,
             loader_version_range   : loader_version_range,
             mod_id                 : factions_mod_id,
             mod_name               : factions_mod_name,
@@ -145,7 +144,7 @@ var generateModMetadata = tasks.register("generateFactionsModMetadata", ProcessR
     into "build/generated/sources/modMetadata"
 }
 sourceSets.main.resources.srcDir generateModMetadata
-neoForge.ideSyncTask generateModMetadata
+legacyForge.ideSyncTask generateModMetadata
 
 // The same four as manifest attributes, for inspecting a jar without loading it.
 tasks.named('jar', Jar) {
@@ -162,6 +161,6 @@ tasks.named('jar', Jar) {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 21
+    options.release = 17
     options.compilerArgs += ['-Xmaxerrs', '5000']
 }

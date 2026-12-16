@@ -18,7 +18,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.minecraftforge.server.ServerLifecycleHooks;
 
 import com.sablednah.standards.neoforge.Lang;
 
@@ -111,8 +111,11 @@ public class FactionsJourneyMapPlugin implements IServerPlugin {
         // ⚠ Changes only mark the map dirty; this pushes, at most once a second. Each push rebuilds
         // every faction's shape for every player online, and it used to run once per change — so a
         // pack claiming a camp chunk by chunk, or autoclaim walking a border, paid it per chunk.
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.TickEvent.ServerTickEvent event) -> {
+                    if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) {
+                        return;
+                    }
                     if (++ticks % FLUSH_TICKS != 0) {
                         return;
                     }
@@ -146,22 +149,22 @@ public class FactionsJourneyMapPlugin implements IServerPlugin {
         // ⚠ A player who has just arrived has no overlays and no pins at all — JourneyMap does not
         // replay what was pushed before they connected. Registered here rather than in Factions'
         // own event wiring so that with JourneyMap absent this listener never exists either.
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
                     if (event.getEntity() instanceof ServerPlayer player) {
                         showEverythingTo(player);
                     }
                 });
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) -> {
                     if (event.getEntity() instanceof ServerPlayer player) {
                         safely(() -> claims.forget(player));
                     }
                 });
         // Changing dimension is the same problem wearing a different hat: overlays are per
         // dimension, so the ones they were sent for the overworld say nothing about the nether.
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) -> {
                     if (event.getEntity() instanceof ServerPlayer player) {
                         showEverythingTo(player);
                     }
@@ -247,7 +250,7 @@ public class FactionsJourneyMapPlugin implements IServerPlugin {
             if (!visible) {
                 continue;
             }
-            int colour = store.colourOf(faction.id()).getTextureDiffuseColor() & 0xFFFFFF;
+            int colour = FactionStore.rgb(store.colourOf(faction.id()));
             for (FactionStore.Placed placed : store.standardsOf(faction.id())) {
                 ResourceKey<Level> where = levelKey(placed.dimension());
                 if (where == null) {

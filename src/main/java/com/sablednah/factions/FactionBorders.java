@@ -141,7 +141,7 @@ public final class FactionBorders {
             return;
         }
         ChunkPos centre = new ChunkPos(player.blockPosition());
-        com.sablednah.standards.neoforge.Net.sendIfAble(player,
+        FactionsNetwork.sendIfAble(player,
                 new ClaimsNearbyPayload(centre.x, centre.z, 0, new byte[1]));
     }
 
@@ -306,7 +306,7 @@ public final class FactionBorders {
         }
         // Sent even when nothing is claimed: "there is nothing here" is the message that clears a
         // grid the player has walked out of. Withholding it leaves the last one drawn.
-        boolean sent = com.sablednah.standards.neoforge.Net.sendIfAble(player,
+        boolean sent = FactionsNetwork.sendIfAble(player,
                 new ClaimsNearbyPayload(centre.x, centre.z, radius, rel));
         if (sent) {
             GRIDDED.add(player.getUUID());

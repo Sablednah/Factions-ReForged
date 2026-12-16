@@ -1568,7 +1568,7 @@ public final class FactionCommands {
             // state from this; a vanilla one gets the same sentence it always did. The player with
             // no faction is the one who most needs telling what a faction is for, and they used to
             // be the only one shown nothing at all.
-            if (com.sablednah.standards.neoforge.Net.sendIfAble(player,
+            if (FactionsNetwork.sendIfAble(player,
                     FactionPanelPayload.none())) {
                 return 1;
             }
@@ -1611,7 +1611,7 @@ public final class FactionCommands {
         // One check, not two. The first version asked Net.listening and then sent — a prediction
         // and an action that can disagree, and when the screen did not open there was no way to
         // tell which had been wrong. sendIfAble now reports what it actually did.
-        if (com.sablednah.standards.neoforge.Net.sendIfAble(player, payload)) {
+        if (FactionsNetwork.sendIfAble(player, payload)) {
             return 1;
         }
         return describeAsText(player, payload);

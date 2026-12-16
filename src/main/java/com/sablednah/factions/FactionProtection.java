@@ -120,7 +120,7 @@ public final class FactionProtection {
      */
     public static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> PUBLIC_INTERACT =
             net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK,
-                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("factions",
+                    new net.minecraft.resources.ResourceLocation("factions",
                             "public_interact"));
 
     /** Whether the block here is one of those — asked before any ownership question. */

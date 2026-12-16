@@ -55,9 +55,9 @@ public class FactionsJourneyMapClientPlugin implements IClientPlugin {
      * map crashes when I press J". CityWorld lost a playtest round to exactly that.
      */
     private static final ResourceLocation LAYER_ICON =
-            ResourceLocation.fromNamespaceAndPath(Factions.MODID, "textures/gui/claims.png");
+            new ResourceLocation(Factions.MODID, "textures/gui/claims.png");
     private static final ResourceLocation CLAIM_ICON =
-            ResourceLocation.fromNamespaceAndPath(Factions.MODID, "textures/gui/claim_mode.png");
+            new ResourceLocation(Factions.MODID, "textures/gui/claim_mode.png");
 
     private BooleanOption showClaims;
 
@@ -92,11 +92,11 @@ public class FactionsJourneyMapClientPlugin implements IClientPlugin {
         ClientEventRegistry.MAPPING_EVENT.subscribe(Factions.MODID,
                 event -> safely(() -> onMapping(event)));
         // Refusals are chat, and chat is behind the fullscreen map. See MapNotices.
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(MapNotices.class);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(MapNotices.class);
         // The client outlives the world, and this plugin with it. Claim mode left on in one world
         // must not be waiting in the next, where right-clicking to pan would claim or unclaim.
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) ->
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) ->
                         claimMode = false);
         Factions.LOGGER.info("JourneyMap client API found — faction claims layer and claim mode added");
     }

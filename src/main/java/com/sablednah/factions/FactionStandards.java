@@ -9,7 +9,7 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.AbstractBannerBlock;
 import net.minecraft.world.level.block.entity.BannerBlockEntity;
-import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import com.sablednah.factions.compat.BannerPatternLayers;
 
 import com.sablednah.standards.neoforge.Feedback;
 import com.sablednah.standards.neoforge.Lang;
@@ -120,7 +120,7 @@ public final class FactionStandards {
         DyeColor colour = DyeColor.WHITE;
         Optional<net.minecraft.network.chat.Component> named = Optional.empty();
         if (level.getBlockEntity(pos) instanceof BannerBlockEntity banner) {
-            patterns = banner.getPatterns();
+            patterns = BannerPatternLayers.of(banner);
             colour = banner.getBaseColor();
             named = Optional.ofNullable(banner.getCustomName());
         }
@@ -208,32 +208,11 @@ public final class FactionStandards {
         String owner = capturedFrom.flatMap(store::byId)
                 .map(FactionStore.Faction::name).orElse(faction.name());
         if (level.getBlockEntity(pos) instanceof BannerBlockEntity banner) {
-            // ⚠ applyComponents, NOT setComponents — the exact trap detag() documents further
-            // down, which this path had all along. A banner's name lives in a field of its own,
-            // BannerBlockEntity.name, and ONLY applyImplicitComponents assigns it (verified in
-            // 26.3's sources: `this.name = components.get(DataComponents.CUSTOM_NAME)`).
-            // setComponents swaps the component map and leaves that field null.
-            //
-            // So designation LOOKED applied and was half-applied: the store knew, the flag flew,
-            // and getCustomName() still answered null. Jade read "Black Banner", and
-            // whoseStandardBlock — which IS the block-level identity, and the fallback this file
-            // insists on ("a flag is a flag because of what it is") — saw no standard at all. The
-            // name appeared only after the block was broken and replanted, because the dropped
-            // trophy carries CUSTOM_NAME on the ITEM and placing an item runs
-            // applyImplicitComponents. Spotted in a Jade tooltip, 2026-09-17; the timing is what
-            // gave it away.
-            //
-            // The patch carries the patterns as well as the name: applyImplicitComponents reads
-            // both from what it is handed, so omitting the patterns would erase the design.
-            banner.applyComponents(net.minecraft.core.component.DataComponentMap.EMPTY,
-                    net.minecraft.core.component.DataComponentPatch.builder()
-                            .set(net.minecraft.core.component.DataComponents.BANNER_PATTERNS,
-                                    banner.getPatterns())
-                            .set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
-                                    Feedback.colored(
-                                            Lang.fmt("msg.factions.standard_item",
-                                                    "name", owner)))
-                            .build());
+            // The name is the block-level identity: whoseStandardBlock reads it back. The newer
+            // lines have to patch components for this; here it is the banner's own setter, and
+            // the patterns are a separate field it does not touch.
+            banner.setCustomName(Feedback.colored(
+                    Lang.fmt("msg.factions.standard_item", "name", owner)));
             banner.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
         }
@@ -413,21 +392,8 @@ public final class FactionStandards {
         if (!(level.getBlockEntity(pos) instanceof BannerBlockEntity banner)) {
             return;
         }
-        // NOT setComponents(). That assigns the component map and nothing else, while a banner's
-        // name lives in a field of its own — BannerBlockEntity.name — which setComponents never
-        // touches. Worse, collectImplicitComponents writes that field back into the dropped item,
-        // so a de-tag done that way looks like it worked and the name returns the moment somebody
-        // breaks the block. Watched happening: refused, "stopped pretending", broken, replanted,
-        // refused again.
-        //
-        // applyComponents runs applyImplicitComponents, which is what actually assigns the field.
-        // Feeding it a patch with the patterns and no name clears the name and keeps the design.
-        // The base colour is a final field taken from the block state, so it is never at risk.
-        banner.applyComponents(net.minecraft.core.component.DataComponentMap.EMPTY,
-                net.minecraft.core.component.DataComponentPatch.builder()
-                        .set(net.minecraft.core.component.DataComponents.BANNER_PATTERNS,
-                                banner.getPatterns())
-                        .build());
+        // The name only. Colour and patterns are fields of their own and stay as designed.
+        banner.setCustomName(null);
         banner.setChanged();
         level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
     }
@@ -437,12 +403,11 @@ public final class FactionStandards {
         if (stack.isEmpty() || !(stack.getItem() instanceof net.minecraft.world.item.BannerItem)) {
             return Optional.empty();
         }
-        net.minecraft.world.item.component.CustomData data =
-                stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        net.minecraft.nbt.CompoundTag data = stack.getTag();
         if (data == null || !data.contains(MARKER)) {
             return Optional.empty();
         }
-        return Optional.of(data.copyTag().getString(MARKER));
+        return Optional.of(data.getString(MARKER));
     }
 
     /**
@@ -621,16 +586,29 @@ public final class FactionStandards {
      * Rename a broken standard's drop.
      *
      * <p>Vanilla's banner loot table does <b>not</b> carry a block entity's custom name onto the
-     * item — verified by breaking one and finding a plain banner. So naming the block at
-     * designation, which made it visibly a standard while it stood, was necessary and not
-     * sufficient: the item has to be named again on the way out.</p>
+     * item, so naming the block at designation, which made it visibly a standard while it stood,
+     * was necessary and not sufficient: the item has to be named again on the way out.</p>
      *
      * <p>Patterns survive on their own, so a taken flag still looks exactly like the one that was
      * flying.</p>
      *
-     * @return true if this position was a standard
+     * @return true if this item fell from a standard
      */
-    public static boolean renameDrops(BlockPos pos, java.util.List<?> drops) {
+    public static boolean nameDrop(net.minecraft.world.entity.item.ItemEntity item) {
+        // Nearly always empty, and this is asked of every item that enters the world.
+        if (JUST_TAKEN.isEmpty()
+                || !(item.getItem().getItem() instanceof net.minecraft.world.item.BannerItem)) {
+            return false;
+        }
+        return renameDrops(item.blockPosition(), java.util.List.of(item));
+    }
+
+    /** End of the tick: whatever a broken standard was going to drop, it has dropped. */
+    static void dropsSettled() {
+        JUST_TAKEN.clear();
+    }
+
+    static boolean renameDrops(BlockPos pos, java.util.List<?> drops) {
         String[] owner = JUST_TAKEN.remove(pos.immutable());
         if (owner == null) {
             return false;
@@ -646,6 +624,11 @@ public final class FactionStandards {
                 // journey home would end a raid with nobody having done anything, and neither
                 // side would know why.
                 item.setUnlimitedLifetime();
+                // Fireproof, because a captured flag should be lost to somebody taking it off you
+                // rather than to the lava you happened to fight over. The newer lines mark the
+                // ITEM fire-resistant; 1.20.1 has no such mark, so the dropped entity is made
+                // invulnerable instead, which also covers a creeper.
+                item.setInvulnerable(true);
             }
         }
         return true;
@@ -663,21 +646,12 @@ public final class FactionStandards {
 
     public static ItemStack asTrophy(ItemStack banner, String ownerName, String ownerId) {
         ItemStack copy = banner.copy();
-        copy.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
-                Feedback.colored(Lang.fmt("msg.factions.standard_item", "name", ownerName)));
-        // Identity in CUSTOM_DATA, not in the display name. A name is something anybody can type
-        // into an anvil, and "rename a banner and claim you captured somebody's flag" is exactly
-        // the sort of thing a server discovers the hard way. Custom data is not player-writable,
-        // so the name is decoration and this is the fact.
-        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
-        tag.putString(MARKER, ownerId);
-        copy.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-                net.minecraft.world.item.component.CustomData.of(tag));
-        // Fireproof, because a captured flag should be lost to somebody taking it off you rather
-        // than to the lava you happened to fight over. The return journey is meant to be the
-        // dangerous part of a raid; losing the prize to terrain is not danger, it is a shrug.
-        copy.set(net.minecraft.core.component.DataComponents.FIRE_RESISTANT,
-                net.minecraft.util.Unit.INSTANCE);
+        copy.setHoverName(Feedback.colored(Lang.fmt("msg.factions.standard_item", "name", ownerName)));
+        // Identity in the item's own data, not in the display name. A name is something anybody can
+        // type into an anvil, and "rename a banner and claim you captured somebody's flag" is
+        // exactly the sort of thing a server discovers the hard way. The tag is not
+        // player-writable, so the name is decoration and this is the fact.
+        copy.getOrCreateTag().putString(MARKER, ownerId);
         return copy;
     }
 

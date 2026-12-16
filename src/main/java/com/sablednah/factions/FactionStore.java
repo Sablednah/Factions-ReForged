@@ -205,7 +205,7 @@ public final class FactionStore extends net.minecraft.world.level.saveddata.Save
      */
     private record Standard(String faction, String dimension, int x, int y, int z,
             net.minecraft.world.item.DyeColor colour,
-            net.minecraft.world.level.block.entity.BannerPatternLayers patterns,
+            com.sablednah.factions.compat.BannerPatternLayers patterns,
             java.util.Optional<String> capturedFrom) {
         static final Codec<Standard> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("faction").forGetter(Standard::faction),
@@ -215,9 +215,9 @@ public final class FactionStore extends net.minecraft.world.level.saveddata.Save
                 Codec.INT.fieldOf("z").forGetter(Standard::z),
                 net.minecraft.world.item.DyeColor.CODEC.optionalFieldOf("colour",
                         net.minecraft.world.item.DyeColor.WHITE).forGetter(Standard::colour),
-                net.minecraft.world.level.block.entity.BannerPatternLayers.CODEC
+                com.sablednah.factions.compat.BannerPatternLayers.CODEC
                         .optionalFieldOf("patterns",
-                                net.minecraft.world.level.block.entity.BannerPatternLayers.EMPTY)
+                                com.sablednah.factions.compat.BannerPatternLayers.EMPTY)
                         .forGetter(Standard::patterns),
                 Codec.STRING.optionalFieldOf("capturedFrom").forGetter(Standard::capturedFrom))
                 .apply(i, Standard::new));
@@ -276,11 +276,16 @@ public final class FactionStore extends net.minecraft.world.level.saveddata.Save
 
     private FactionStore() {}
 
-    /** 1.21.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    /** A dye's colour as {@code 0xRRGGBB}: newer versions have {@code getTextureDiffuseColor}. */
+    public static int rgb(net.minecraft.world.item.DyeColor colour) {
+        float[] c = colour.getTextureDiffuseColors();
+        return (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255);
+    }
+
+    /** 1.20.1 still asks each store to write itself; the codec does it, as on the other lines. */
     @Override
-    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag,
-            net.minecraft.core.HolderLookup.Provider registries) {
-        return TYPE.save(this, tag, registries);
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag) {
+        return TYPE.save(this, tag);
     }
 
     /** faction id → what it is holding. Absent means zero; no row is written for an empty bank. */
@@ -781,7 +786,7 @@ public final class FactionStore extends net.minecraft.world.level.saveddata.Save
      */
     public void setStandard(String factionId, String dimension, net.minecraft.core.BlockPos pos,
             net.minecraft.world.item.DyeColor colour,
-            net.minecraft.world.level.block.entity.BannerPatternLayers patterns,
+            com.sablednah.factions.compat.BannerPatternLayers patterns,
             Optional<String> capturedFrom) {
         List<Standard> flags = new ArrayList<>(flagsOf(factionId));
         if (capturedFrom.isEmpty()) {

@@ -30,26 +30,23 @@ iconBlur = true
 # teleport warmups are all borrowed rather than reimplemented.
 [[dependencies.${mod_id}]]
 modId = "${standards_mod_id}"
-type = "required"
+mandatory = true
 versionRange = "${standards_version_range}"
 ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies.${mod_id}]]
-modId = "neoforge"
-type = "required"
-# The NeoForge version, NOT loader_version_range - that is the FML loader spec, which is
-# "[1,)" and says nothing about NeoForge. Reusing it here declared no NeoForge floor at
-# all; Standards' hard dependency happened to cover for it. See neo_version_min in the
-# root gradle.properties: it drops NeoForge's trailing build counter and tracks the
-# Minecraft range, so this stays permissive without being meaningless.
-versionRange = "[${neo_version_min},)"
+modId = "forge"
+mandatory = true
+# The Forge version, NOT loader_version_range, which is the FML loader spec and says nothing about
+# Forge. See forge_version_min in Standards' gradle.properties.
+versionRange = "[${forge_version_min},)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.${mod_id}]]
 modId = "minecraft"
-type = "required"
+mandatory = true
 versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
@@ -65,7 +62,7 @@ side = "BOTH"
 # still refuses to load, so a wrong floor stops the mod rather than dropping the layer.
 [[dependencies.${mod_id}]]
 modId = "journeymap"
-type = "optional"
+mandatory = false
 versionRange = "${journeymap_version_range}"
 ordering = "AFTER"
 side = "BOTH"

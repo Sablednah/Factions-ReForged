@@ -49,7 +49,7 @@ final class FactionHarvest {
 
     /** What may be picked: crops, nether wart, cocoa, sugar cane, cactus. A pack can add to it. */
     static final TagKey<Block> HARVESTABLE = TagKey.create(Registries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath("factions", "harvestable"));
+            new ResourceLocation("factions", "harvestable"));
 
     private static final String GAME_MODE = "net.minecraft.server.level.ServerPlayerGameMode";
 

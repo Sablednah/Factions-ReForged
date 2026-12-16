@@ -4,8 +4,8 @@ import java.util.List;
 
 import com.sablednah.standards.neoforge.Lang;
 
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 
 /**
  * The arithmetic that decides who owns what, checked on start.
@@ -755,7 +755,7 @@ public final class FactionsSelfTest {
                     (cx + 4) * 16 + 8, 64, cz * 16 + 8);
             com.sablednah.factions.api.FactionsApi.claim(server, dim, cx + 4, cz, first.get());
             store.setStandard(first.get(), dimKey, flag, net.minecraft.world.item.DyeColor.RED,
-                    net.minecraft.world.level.block.entity.BannerPatternLayers.EMPTY,
+                    com.sablednah.factions.compat.BannerPatternLayers.EMPTY,
                     java.util.Optional.empty());
             try {
                 check("unclaim leaves the chunk the faction's own standard pins",
@@ -1040,7 +1040,7 @@ public final class FactionsSelfTest {
         try {
             store.claim(dim, cx, cz, flyer);
             store.setStandard(flyer, dim, at, net.minecraft.world.item.DyeColor.RED,
-                    net.minecraft.world.level.block.entity.BannerPatternLayers.EMPTY,
+                    com.sablednah.factions.compat.BannerPatternLayers.EMPTY,
                     java.util.Optional.of(victim));
             check("a captured flag stands while its flyer holds the ground",
                     store.standardsOf(flyer).size() == 1);
@@ -1053,7 +1053,7 @@ public final class FactionsSelfTest {
             // And again by release rather than conquest.
             store.claim(dim, cx, cz, flyer);
             store.setStandard(flyer, dim, at, net.minecraft.world.item.DyeColor.RED,
-                    net.minecraft.world.level.block.entity.BannerPatternLayers.EMPTY,
+                    com.sablednah.factions.compat.BannerPatternLayers.EMPTY,
                     java.util.Optional.of(victim));
             store.unclaim(dim, cx, cz);
             check("...and when the chunk is simply given up",
@@ -1062,7 +1062,7 @@ public final class FactionsSelfTest {
             // The other half of the pair: an OWN flag pins its chunk rather than falling with it.
             store.claim(dim, cx, cz, flyer);
             store.setStandard(flyer, dim, at, net.minecraft.world.item.DyeColor.RED,
-                    net.minecraft.world.level.block.entity.BannerPatternLayers.EMPTY,
+                    com.sablednah.factions.compat.BannerPatternLayers.EMPTY,
                     java.util.Optional.empty());
             check("an own flag pins the chunk it stands in",
                     store.ownStandardInChunk(flyer, dim, cx, cz));

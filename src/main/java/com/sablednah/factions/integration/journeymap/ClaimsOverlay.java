@@ -193,7 +193,7 @@ final class ClaimsOverlay {
      */
     private List<ServerPolygon> polygonsFor(FactionStore store, FactionStore.Faction faction,
             List<ChunkPos> claims, String dimension, ResourceKey<Level> levelKey, String mine) {
-        int fill = store.colourOf(faction.id()).getTextureDiffuseColor() & 0xFFFFFF;
+        int fill = FactionStore.rgb(store.colourOf(faction.id()));
         int stroke = strokeFor(store, faction.id(), mine);
         String tooltip = tooltip(store, faction, claims.size(), mine);
 

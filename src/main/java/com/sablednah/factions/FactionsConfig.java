@@ -1,61 +1,61 @@
 package com.sablednah.factions;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 /** Everything a server owner may want to disagree with. */
 public final class FactionsConfig {
 
-    public static final ModConfigSpec SPEC;
+    public static final ForgeConfigSpec SPEC;
 
-    public static final ModConfigSpec.IntValue CLAIM_LIMIT_PER_MEMBER;
-    public static final ModConfigSpec.BooleanValue REQUIRE_CONNECTED_CLAIMS;
-    public static final ModConfigSpec.BooleanValue PROTECT_INTERACTION;
-    public static final ModConfigSpec.BooleanValue ALLIES_MAY_INTERACT;
-    public static final ModConfigSpec.BooleanValue ALLIES_MAY_BUILD;
-    public static final ModConfigSpec.BooleanValue ALLIES_MAY_HARVEST;
-    public static final ModConfigSpec.BooleanValue ANYONE_MAY_ROTATE_FRAMES;
-    public static final ModConfigSpec.BooleanValue BLOCK_MOB_EXPLOSIONS;
-    public static final ModConfigSpec.BooleanValue BLOCK_TNT;
-    public static final ModConfigSpec.BooleanValue PVP_BETWEEN_FACTIONS;
-    public static final ModConfigSpec.BooleanValue PVP_IN_OWN_LAND;
-    public static final ModConfigSpec.BooleanValue PVP_BETWEEN_ALLIES;
-    public static final ModConfigSpec.IntValue BORDER_PARTICLE_TICKS;
-    public static final ModConfigSpec.IntValue BORDER_RADIUS_CHUNKS;
-    public static final ModConfigSpec.IntValue BORDER_MAX_RADIUS_CHUNKS;
-    public static final ModConfigSpec.ConfigValue<String> BORDER_ITEM;
-    public static final ModConfigSpec.BooleanValue BORDER_FOLLOW_GROUND;
-    public static final ModConfigSpec.IntValue MAP_PIXELS_PER_CHUNK;
-    public static final ModConfigSpec.BooleanValue OFFICERS_MAY_ACCEPT;
-    public static final ModConfigSpec.BooleanValue FIXTURES;
-    public static final ModConfigSpec.ConfigValue<String> POWER_MODE;
-    public static final ModConfigSpec.DoubleValue POWER_MAX;
-    public static final ModConfigSpec.DoubleValue POWER_MIN;
-    public static final ModConfigSpec.DoubleValue POWER_PER_DEATH;
-    public static final ModConfigSpec.DoubleValue POWER_PER_MINUTE;
-    public static final ModConfigSpec.DoubleValue POWER_PER_XP;
-    public static final ModConfigSpec.BooleanValue POWER_START_AT_ZERO;
-    public static final ModConfigSpec.BooleanValue OVERCLAIM_ENEMIES_ONLY;
-    public static final ModConfigSpec.IntValue POWER_FREEZE_SECONDS;
-    public static final ModConfigSpec.DoubleValue REGEN_WITH_STANDARD;
-    public static final ModConfigSpec.DoubleValue REGEN_WITHOUT_STANDARD;
-    public static final ModConfigSpec.DoubleValue REGEN_WITH_CAPTURED;
-    public static final ModConfigSpec.BooleanValue GLOW_WHILE_CARRYING;
-    public static final ModConfigSpec.BooleanValue ENABLE_RAIDS;
-    public static final ModConfigSpec.IntValue RAID_MINUTES;
-    public static final ModConfigSpec.IntValue RAID_COOLDOWN_MINUTES;
-    public static final ModConfigSpec.IntValue RAID_MIN_DEFENDERS;
-    public static final ModConfigSpec.BooleanValue RAID_GATES_OVERCLAIM;
-    public static final ModConfigSpec.IntValue RAID_CLAIM_LIMIT;
-    public static final ModConfigSpec.BooleanValue RAID_GLOW;
-    public static final ModConfigSpec.BooleanValue RAID_COUNTDOWN;
-    public static final ModConfigSpec.DoubleValue CLAIM_COST;
-    public static final ModConfigSpec.DoubleValue CLAIM_COST_MULTIPLIER;
-    public static final ModConfigSpec.DoubleValue CLAIM_REFUND;
-    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> REPUTATION_LINKS;
-    public static final ModConfigSpec.BooleanValue OFFICERS_MAY_WITHDRAW;
+    public static final ForgeConfigSpec.IntValue CLAIM_LIMIT_PER_MEMBER;
+    public static final ForgeConfigSpec.BooleanValue REQUIRE_CONNECTED_CLAIMS;
+    public static final ForgeConfigSpec.BooleanValue PROTECT_INTERACTION;
+    public static final ForgeConfigSpec.BooleanValue ALLIES_MAY_INTERACT;
+    public static final ForgeConfigSpec.BooleanValue ALLIES_MAY_BUILD;
+    public static final ForgeConfigSpec.BooleanValue ALLIES_MAY_HARVEST;
+    public static final ForgeConfigSpec.BooleanValue ANYONE_MAY_ROTATE_FRAMES;
+    public static final ForgeConfigSpec.BooleanValue BLOCK_MOB_EXPLOSIONS;
+    public static final ForgeConfigSpec.BooleanValue BLOCK_TNT;
+    public static final ForgeConfigSpec.BooleanValue PVP_BETWEEN_FACTIONS;
+    public static final ForgeConfigSpec.BooleanValue PVP_IN_OWN_LAND;
+    public static final ForgeConfigSpec.BooleanValue PVP_BETWEEN_ALLIES;
+    public static final ForgeConfigSpec.IntValue BORDER_PARTICLE_TICKS;
+    public static final ForgeConfigSpec.IntValue BORDER_RADIUS_CHUNKS;
+    public static final ForgeConfigSpec.IntValue BORDER_MAX_RADIUS_CHUNKS;
+    public static final ForgeConfigSpec.ConfigValue<String> BORDER_ITEM;
+    public static final ForgeConfigSpec.BooleanValue BORDER_FOLLOW_GROUND;
+    public static final ForgeConfigSpec.IntValue MAP_PIXELS_PER_CHUNK;
+    public static final ForgeConfigSpec.BooleanValue OFFICERS_MAY_ACCEPT;
+    public static final ForgeConfigSpec.BooleanValue FIXTURES;
+    public static final ForgeConfigSpec.ConfigValue<String> POWER_MODE;
+    public static final ForgeConfigSpec.DoubleValue POWER_MAX;
+    public static final ForgeConfigSpec.DoubleValue POWER_MIN;
+    public static final ForgeConfigSpec.DoubleValue POWER_PER_DEATH;
+    public static final ForgeConfigSpec.DoubleValue POWER_PER_MINUTE;
+    public static final ForgeConfigSpec.DoubleValue POWER_PER_XP;
+    public static final ForgeConfigSpec.BooleanValue POWER_START_AT_ZERO;
+    public static final ForgeConfigSpec.BooleanValue OVERCLAIM_ENEMIES_ONLY;
+    public static final ForgeConfigSpec.IntValue POWER_FREEZE_SECONDS;
+    public static final ForgeConfigSpec.DoubleValue REGEN_WITH_STANDARD;
+    public static final ForgeConfigSpec.DoubleValue REGEN_WITHOUT_STANDARD;
+    public static final ForgeConfigSpec.DoubleValue REGEN_WITH_CAPTURED;
+    public static final ForgeConfigSpec.BooleanValue GLOW_WHILE_CARRYING;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_RAIDS;
+    public static final ForgeConfigSpec.IntValue RAID_MINUTES;
+    public static final ForgeConfigSpec.IntValue RAID_COOLDOWN_MINUTES;
+    public static final ForgeConfigSpec.IntValue RAID_MIN_DEFENDERS;
+    public static final ForgeConfigSpec.BooleanValue RAID_GATES_OVERCLAIM;
+    public static final ForgeConfigSpec.IntValue RAID_CLAIM_LIMIT;
+    public static final ForgeConfigSpec.BooleanValue RAID_GLOW;
+    public static final ForgeConfigSpec.BooleanValue RAID_COUNTDOWN;
+    public static final ForgeConfigSpec.DoubleValue CLAIM_COST;
+    public static final ForgeConfigSpec.DoubleValue CLAIM_COST_MULTIPLIER;
+    public static final ForgeConfigSpec.DoubleValue CLAIM_REFUND;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> REPUTATION_LINKS;
+    public static final ForgeConfigSpec.BooleanValue OFFICERS_MAY_WITHDRAW;
 
     static {
-        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
+        ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 
         b.comment("Land.").push("claims");
         CLAIM_LIMIT_PER_MEMBER = b
@@ -438,7 +438,6 @@ public final class FactionsConfig {
                         "EMPTY, and so off, by default: with nothing on the server granting",
                         "reputation, a link would refuse every alliance it governs.")
                 .defineListAllowEmpty("links", java.util.List.of(),
-                        () -> "Faction Name|standing|80|40",
                         o -> o instanceof String);
         b.pop();
 

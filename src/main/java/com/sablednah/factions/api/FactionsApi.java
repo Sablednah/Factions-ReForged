@@ -306,7 +306,7 @@ public final class FactionsApi {
      * colour its land is filled with on JourneyMap. A captured flag never lends its colour.
      */
     public static int colourOf(MinecraftServer server, String factionId) {
-        return FactionStore.get(server).colourOf(factionId).getTextureDiffuseColor() & 0xFFFFFF;
+        return FactionStore.rgb(FactionStore.get(server).colourOf(factionId));
     }
 
     private FactionsApi() {}

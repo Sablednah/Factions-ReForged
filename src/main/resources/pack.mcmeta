@@ -1,0 +1,7 @@
+{
+  "_comment": "Forge 1.20.1 ONLY, as in Standards: Forge's ResourcePackLoader builds a mod's pack without injecting metadata and Minecraft drops a pack with none, taking the key names and the harvestable tag with it. pack_format 15 is 1.20.1's.",
+  "pack": {
+    "description": "Factions ReForged",
+    "pack_format": 15
+  }
+}

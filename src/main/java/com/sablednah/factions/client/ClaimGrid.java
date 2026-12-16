@@ -4,8 +4,8 @@ import com.sablednah.factions.ClaimsNearbyPayload;
 
 import net.minecraft.client.Minecraft;
 
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 
 /**
  * The last claim map the server sent, and nothing else.

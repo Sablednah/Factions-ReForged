@@ -13,8 +13,8 @@ import com.sablednah.standards.neoforge.Lang;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 
 /**
  * A faction that answers alliance offers by reputation rather than by anybody typing.
@@ -312,7 +312,7 @@ public final class FactionReputationLinks {
     /** Somebody's standing moved. Only a leader's matters, and only for their own faction. */
     @SubscribeEvent
     static void onReputation(ReputationEvent event) {
-        MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
             return;
         }

@@ -3,10 +3,7 @@ package com.sablednah.factions;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * The claims around one player, so a modded client can draw them as geometry instead of particles.
@@ -34,8 +31,7 @@ import net.minecraft.resources.ResourceLocation;
  * grow with the size of the world or the number of factions: the largest radius, 8, is 289 chunks
  * and under 300 bytes.</p>
  */
-public record ClaimsNearbyPayload(int centreX, int centreZ, int radius, byte[] relations)
-        implements CustomPacketPayload {
+public record ClaimsNearbyPayload(int centreX, int centreZ, int radius, byte[] relations) {
 
     /** What a chunk is to the viewer. Ordinals travel on the wire, so do not reorder them. */
     public static final byte WILDERNESS = 0;
@@ -43,12 +39,6 @@ public record ClaimsNearbyPayload(int centreX, int centreZ, int radius, byte[] r
     public static final byte ALLY = 2;
     public static final byte ENEMY = 3;
     public static final byte OTHER = 4;
-
-    public static final Type<ClaimsNearbyPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Factions.MODID, "claims_nearby"));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, ClaimsNearbyPayload> CODEC =
-            StreamCodec.of(ClaimsNearbyPayload::encode, ClaimsNearbyPayload::decode);
 
     /** Matches the config's own ceiling, so a bad radius cannot make an enormous packet. */
     private static final int MAX_RADIUS = 8;
@@ -78,14 +68,14 @@ public record ClaimsNearbyPayload(int centreX, int centreZ, int radius, byte[] r
         return out;
     }
 
-    private static void encode(RegistryFriendlyByteBuf buf, ClaimsNearbyPayload p) {
+    static void encode(FriendlyByteBuf buf, ClaimsNearbyPayload p) {
         buf.writeVarInt(p.centreX());
         buf.writeVarInt(p.centreZ());
         buf.writeVarInt(p.radius());
         buf.writeByteArray(p.relations());
     }
 
-    private static ClaimsNearbyPayload decode(RegistryFriendlyByteBuf buf) {
+    static ClaimsNearbyPayload decode(FriendlyByteBuf buf) {
         int x = buf.readVarInt();
         int z = buf.readVarInt();
         int r = buf.readVarInt();
@@ -100,10 +90,5 @@ public record ClaimsNearbyPayload(int centreX, int centreZ, int radius, byte[] r
             rel = new byte[side * side];
         }
         return new ClaimsNearbyPayload(x, z, r, rel);
-    }
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
     }
 }

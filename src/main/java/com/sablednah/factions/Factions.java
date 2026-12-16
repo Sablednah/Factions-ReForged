@@ -2,10 +2,10 @@ package com.sablednah.factions;
 
 import com.mojang.logging.LogUtils;
 
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.common.MinecraftForge;
 import org.slf4j.Logger;
 
 /**
@@ -40,13 +40,15 @@ public final class Factions {
     public static final String MODID = "factions";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public Factions(IEventBus modEventBus, net.neoforged.fml.ModContainer container) {
+    public Factions() {
+        IEventBus modEventBus = net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get()
+                .getModEventBus();
         // Which bytes, not just which release — see BuildInfo. The only record of what actually ran.
         LOGGER.info("Factions ReForged {}", BuildInfo.describe());
-        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON,
-                FactionsConfig.SPEC);
+        net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+                net.minecraftforge.fml.config.ModConfig.Type.COMMON, FactionsConfig.SPEC);
 
-        modEventBus.addListener(FactionsNetwork::register);
+        FactionsNetwork.register();
 
         modEventBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
             // Before Standards writes messages.yml at ServerAboutToStartEvent, so these appear in
@@ -57,10 +59,17 @@ public final class Factions {
             FactionActions.registerAll();
         }));
 
-        NeoForge.EVENT_BUS.register(FactionsEvents.class);
-        NeoForge.EVENT_BUS.register(FactionPermissions.class);
-        NeoForge.EVENT_BUS.register(FactionReputationLinks.class);
+        MinecraftForge.EVENT_BUS.register(FactionsEvents.class);
+        MinecraftForge.EVENT_BUS.register(FactionPermissions.class);
+        MinecraftForge.EVENT_BUS.register(FactionReputationLinks.class);
         // Dormant unless -Pselftest; see FactionsSelfTest.
-        NeoForge.EVENT_BUS.register(FactionsSelfTest.class);
+        MinecraftForge.EVENT_BUS.register(FactionsSelfTest.class);
+
+        // Forge 47 has no second @Mod for the client, so it is started from here. Named only
+        // inside this branch, so a dedicated server never loads a client class.
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist
+                == net.minecraftforge.api.distmarker.Dist.CLIENT) {
+            com.sablednah.factions.client.FactionsClient.init(modEventBus);
+        }
     }
 }

@@ -3,10 +3,7 @@ package com.sablednah.factions;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * Everything the faction panel draws, in one message.
@@ -28,7 +25,7 @@ public record FactionPanelPayload(
         int raidsWon, int raidsFought,
         List<String> allies, List<String> enemies,
         List<Member> members,
-        String yourRank) implements CustomPacketPayload {
+        String yourRank) {
 
     /** One row of the member list. */
     public record Member(String name, String rank, boolean online) {}
@@ -57,16 +54,10 @@ public record FactionPanelPayload(
         return name.isEmpty();
     }
 
-    public static final Type<FactionPanelPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Factions.MODID, "panel"));
-
-    public static final StreamCodec<RegistryFriendlyByteBuf, FactionPanelPayload> CODEC =
-            StreamCodec.of(FactionPanelPayload::encode, FactionPanelPayload::decode);
-
     /** A cap, because a payload with no bound becomes one the first time a faction gets popular. */
     private static final int MAX = 512;
 
-    private static void encode(RegistryFriendlyByteBuf buf, FactionPanelPayload p) {
+    static void encode(FriendlyByteBuf buf, FactionPanelPayload p) {
         buf.writeUtf(p.name(), 64);
         buf.writeUtf(p.tag(), 32);
         buf.writeBoolean(p.peaceful());
@@ -91,7 +82,7 @@ public record FactionPanelPayload(
         buf.writeUtf(p.yourRank(), 32);
     }
 
-    private static FactionPanelPayload decode(RegistryFriendlyByteBuf buf) {
+    static FactionPanelPayload decode(FriendlyByteBuf buf) {
         String name = buf.readUtf(64);
         String tag = buf.readUtf(32);
         boolean peaceful = buf.readBoolean();
@@ -115,7 +106,7 @@ public record FactionPanelPayload(
                 bank, standard, trophies, won, fought, allies, enemies, members, buf.readUtf(32));
     }
 
-    private static void writeNames(RegistryFriendlyByteBuf buf, List<String> names) {
+    private static void writeNames(FriendlyByteBuf buf, List<String> names) {
         int count = Math.min(names.size(), MAX);
         buf.writeVarInt(count);
         for (int i = 0; i < count; i++) {
@@ -123,17 +114,12 @@ public record FactionPanelPayload(
         }
     }
 
-    private static List<String> readNames(RegistryFriendlyByteBuf buf) {
+    private static List<String> readNames(FriendlyByteBuf buf) {
         int count = Math.min(buf.readVarInt(), MAX);
         List<String> out = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             out.add(buf.readUtf(64));
         }
         return List.copyOf(out);
-    }
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
     }
 }

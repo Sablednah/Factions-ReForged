@@ -1,15 +1,10 @@
 package com.sablednah.factions.client;
 
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.common.MinecraftForge;
 
 import com.sablednah.factions.Factions;
 import com.sablednah.standards.api.actions.Actions;
@@ -22,10 +17,10 @@ import com.sablednah.standards.client.panels.Panels;
  * as text and every other command is unchanged, which is the rule the whole client half of this
  * pair is built on.</p>
  */
-@Mod(value = Factions.MODID, dist = Dist.CLIENT)
-public class FactionsClient {
+public final class FactionsClient {
 
-    public FactionsClient(ModContainer container, IEventBus modEventBus) {
+    /** From the mod constructor, on a client only. Forge 47 has no client-side {@code @Mod}. */
+    public static void init(IEventBus modEventBus) {
         // The panel button toggles a pane on the inventory screen rather than opening a screen, so
         // it registers a HANDLER rather than a screen: "make one and show it" cannot express an
         // second press putting it away. Guarded because Standards is a hard dependency but an
@@ -50,15 +45,15 @@ public class FactionsClient {
         // draws only what comes back — so the two paths are the same command, differing only in
         // whether anybody was listening for the answer.
 
-        container.registerConfig(ModConfig.Type.CLIENT, FactionsClientConfig.SPEC);
+        net.minecraftforge.fml.ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, FactionsClientConfig.SPEC);
 
         modEventBus.addListener(FactionsClient::onRegisterKeys);
-        NeoForge.EVENT_BUS.addListener(FactionsClient::onRenderLevel);
-        NeoForge.EVENT_BUS.register(ClaimGrid.class);
-        NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) ->
+        MinecraftForge.EVENT_BUS.addListener(FactionsClient::onRenderLevel);
+        MinecraftForge.EVENT_BUS.register(ClaimGrid.class);
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) ->
                         FactionPanelData.forget());
-        NeoForge.EVENT_BUS.addListener(FactionsClient::onClientTick);
+        MinecraftForge.EVENT_BUS.addListener(FactionsClient::onClientTick);
     }
 
     private static ClaimBorderRenderer borders;
@@ -109,7 +104,10 @@ public class FactionsClient {
                     // it from an id so the lang file is the same on every line.
                     "key.category." + Factions.MODID + ".main");
 
-    private static void onClientTick(ClientTickEvent.Post event) {
+    private static void onClientTick(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) {
+            return;
+        }
         while (BORDER_KEY.consumeClick()) {
             net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
             if (mc.getConnection() != null) {

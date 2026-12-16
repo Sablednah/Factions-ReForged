@@ -4,13 +4,11 @@ import java.util.List;
 import java.util.Optional;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 
 /**
@@ -98,11 +96,11 @@ public final class FactionMap {
             paint(data, level, new ChunkPos(player.blockPosition()), player, ppc);
         }
 
-        MapId id = level.getFreeMapId();
-        level.setMapData(id, data.locked());
+        int id = level.getFreeMapId();
+        level.setMapData(net.minecraft.world.item.MapItem.makeKey(id), data.locked());
         ItemStack stack = new ItemStack(net.minecraft.world.item.Items.FILLED_MAP);
-        stack.set(DataComponents.MAP_ID, id);
-        stack.set(DataComponents.CUSTOM_NAME,
+        stack.getOrCreateTag().putInt("map", id);
+        stack.setHoverName(
                 com.sablednah.standards.neoforge.Feedback.colored(
                         com.sablednah.standards.neoforge.Lang.get(terrain
                                 ? "msg.factions.map_title_terrain" : "msg.factions.map_title")));

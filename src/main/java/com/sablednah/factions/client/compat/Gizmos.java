@@ -3,9 +3,7 @@ package com.sablednah.factions.client.compat;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
 
@@ -35,11 +33,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Gizmos {
 
-    private static final ByteBufferBuilder QUAD_BYTES = new ByteBufferBuilder(1 << 18);
-    private static final ByteBufferBuilder LINE_BYTES = new ByteBufferBuilder(1 << 16);
+    private static final BufferBuilder QUADS = new BufferBuilder(1 << 18);
+    private static final BufferBuilder LINES = new BufferBuilder(1 << 16);
 
-    private static BufferBuilder quads;
-    private static BufferBuilder lines;
     private static PoseStack.Pose pose;
     private static Vec3 camera;
     private static float width;
@@ -48,10 +44,8 @@ public final class Gizmos {
     public static void begin(PoseStack.Pose at, Vec3 cameraPosition) {
         pose = at;
         camera = cameraPosition;
-        quads = new BufferBuilder(QUAD_BYTES, VertexFormat.Mode.QUADS,
-                DefaultVertexFormat.POSITION_COLOR);
-        lines = new BufferBuilder(LINE_BYTES, VertexFormat.Mode.LINES,
-                DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        QUADS.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        LINES.begin(VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL);
     }
 
     /** ⚠ One width per frame: the width is a uniform here, where 1.21.11 carries it per line. */
@@ -63,10 +57,11 @@ public final class Gizmos {
     }
 
     private static void lineEnd(Vec3 at, int argb, Vec3 along) {
-        lines.addVertex(pose, (float) (at.x - camera.x), (float) (at.y - camera.y),
+        LINES.vertex(pose.pose(), (float) (at.x - camera.x), (float) (at.y - camera.y),
                         (float) (at.z - camera.z))
-                .setColor(argb)
-                .setNormal(pose, (float) along.x, (float) along.y, (float) along.z);
+                .color(argb)
+                .normal(pose.normal(), (float) along.x, (float) along.y, (float) along.z)
+                .endVertex();
     }
 
     public static void rect(Vec3 a, Vec3 b, Vec3 c, Vec3 d, GizmoStyle style) {
@@ -86,16 +81,14 @@ public final class Gizmos {
     }
 
     private static void corner(Vec3 at, int argb) {
-        quads.addVertex(pose, (float) (at.x - camera.x), (float) (at.y - camera.y),
-                (float) (at.z - camera.z)).setColor(argb);
+        QUADS.vertex(pose.pose(), (float) (at.x - camera.x), (float) (at.y - camera.y),
+                (float) (at.z - camera.z)).color(argb).endVertex();
     }
 
     /** Draw what was collected, and put the render state back the way vanilla leaves it. */
     public static void end() {
-        MeshData filled = quads.build();
-        MeshData edges = lines.build();
-        quads = null;
-        lines = null;
+        BufferBuilder.RenderedBuffer filled = QUADS.endOrDiscardIfEmpty();
+        BufferBuilder.RenderedBuffer edges = LINES.endOrDiscardIfEmpty();
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
