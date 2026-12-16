@@ -1,8 +1,9 @@
 name: Publish to CurseForge
 
 # Publishing a GitHub release publishes to CurseForge too. Every jar attached to the release is
-# uploaded, with the Minecraft version read from its filename (factions-1.0.0+mc1.21.11.jar) and
-# the release body used as the changelog.
+# uploaded, with the Minecraft version read from its filename (factions-1.13.2+mc1.21.11.jar, or
+# factions-1.13.2+mc1.21.1-fabric.jar for a Fabric one) and the release body used as the changelog.
+# The loader tag is read from inside the jar by the upload script.
 #
 # Setup, once:
 #   1. Create an API token at https://legacy.curseforge.com/account/api-tokens
@@ -24,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to upload (e.g. v1.0.0)
+        description: Release tag to upload (e.g. v1.0.1)
         required: true
       release_type:
         description: CurseForge release type
@@ -34,8 +35,8 @@ on:
         options: [release, beta, alpha]
       only_mc:
         description: >-
-          Upload only the jar for this Minecraft version (e.g. 1.21.11). Leave blank for all of
-          them. For retrying ONE line after a partial failure - CurseForge returns a 500 often
+          Upload only the jar for this line, spelled as its filename spells it after +mc
+          (1.21.11, 1.21.1 for NeoForge, 1.21.1-fabric for Fabric). Leave blank for all of them. For retrying ONE line after a partial failure - CurseForge returns a 500 often
           enough that it has already happened once, and re-running the whole tag would duplicate
           the lines that succeeded.
         required: false
@@ -88,8 +89,8 @@ jobs:
           CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
           CURSEFORGE_REQUIRED_DEPENDENCY: ${{ vars.CURSEFORGE_REQUIRED_DEPENDENCY }}
           RELEASE_TYPE: ${{ inputs.release_type || 'release' }}
-          ONLY_MC: ${{ inputs.only_mc || '' }}
           CURSEFORGE_DEBUG: ${{ inputs.debug && '1' || '' }}
+          ONLY_MC: ${{ inputs.only_mc || '' }}
         run: |
           shopt -s nullglob
           jars=(dist/*.jar)
@@ -99,13 +100,16 @@ jobs:
           fi
           failed=0
           for jar in "${jars[@]}"; do
-            # factions-1.0.0+mc1.21.11.jar -> 1.21.11
-            mc="$(basename "$jar" .jar | sed -n 's/.*+mc\(.*\)$/\1/p')"
+            # factions-1.13.2+mc1.21.11.jar -> 1.21.11; factions-1.13.2+mc1.21.1-fabric.jar ->
+            # line 1.21.1-fabric, Minecraft 1.21.1. The loader suffix is NOT part of the version
+            # CurseForge is asked for — it would find no "1.21.1-fabric" and fail the upload.
+            line="$(basename "$jar" .jar | sed -n 's/.*+mc\(.*\)$/\1/p')"
+            mc="${line%-fabric}"
             if [ -z "$mc" ]; then
               echo "::warning::Cannot read a Minecraft version from $(basename "$jar") — skipping it."
               continue
             fi
-            if [ -n "$ONLY_MC" ] && [ "$mc" != "$ONLY_MC" ]; then
+            if [ -n "$ONLY_MC" ] && [ "$line" != "$ONLY_MC" ]; then
               echo "Skipping $(basename "$jar") — only_mc is $ONLY_MC."
               continue
             fi
