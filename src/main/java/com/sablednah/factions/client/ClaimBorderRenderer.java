@@ -289,8 +289,15 @@ public final class ClaimBorderRenderer {
      * </p>
      */
     private static int surfaceAt(ClientLevel level, int x, int z) {
-        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        // ⚠ The newer lines ask for MOTION_BLOCKING_NO_LEAVES. This Minecraft never sends that one
+        // to the client, where it answers with the bottom of the world and the whole border is
+        // drawn underground. So take the one that is sent, and walk down through the leaves here.
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        while (y > level.getMinBuildHeight() && !Heightmap.Types.MOTION_BLOCKING_NO_LEAVES.isOpaque()
+                .test(level.getBlockState(pos.set(x, y - 1, z)))) {
+            y--;
+        }
         for (int drop = 0; drop < GROUND_PROBE; drop++) {
             pos.set(x, y - 1, z);
             BlockState state = level.getBlockState(pos);
