@@ -45,6 +45,7 @@ public final class FactionsSelfTest {
         checkReputationLinks(server);
         checkApi(server);
         checkHarvest();
+        FactionsProtectionCheck.run(server, this::check);
         checkApiThreadGuard(server);
         // Last, after every check above has claimed, unclaimed, joined and disbanded through the
         // real store: the indexes must still match the data.
@@ -842,6 +843,9 @@ public final class FactionsSelfTest {
                 .defaultBlockState().is(FactionHarvest.HARVESTABLE));
         // Server start is not a right-click. If this passed, every break would.
         check("server start is not inside a right-click", !FactionHarvest.insideRightClick());
+        // By signature, because a shipped jar on Fabric or Forge 1.20.1 runs on renamed Minecraft.
+        check("useItemOn is found under whatever name it has here",
+                !FactionHarvest.USE_ITEM_ON.isEmpty());
     }
 
     private void check(String what, boolean ok) {
